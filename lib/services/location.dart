@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -57,14 +58,34 @@ Future<GeoPoint?> _devicePosition({required bool ask}) async {
     final allowed = permission == LocationPermission.whileInUse ||
         permission == LocationPermission.always;
     if (!allowed) return null;
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        // Good to about a city block, which is plenty for "0.4 mi".
-        accuracy: LocationAccuracy.medium,
-        timeLimit: Duration(seconds: 10),
-      ),
-    );
-    return GeoPoint(position.latitude, position.longitude);
+    // Good to about a city block, which is plenty for "0.4 mi".
+    const accuracy = LocationAccuracy.medium;
+    const wait = Duration(seconds: 10);
+    final onAndroid =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    try {
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: onAndroid
+            // Android's own location service. Google's would first show a
+            // second dialog asking to turn on its "Location Accuracy"
+            // setting, which nobody expects from tapping a sort button.
+            ? AndroidSettings(
+                forceLocationManager: true,
+                accuracy: accuracy,
+                timeLimit: wait,
+              )
+            : const LocationSettings(accuracy: accuracy, timeLimit: wait),
+      );
+      return GeoPoint(position.latitude, position.longitude);
+    } on TimeoutException {
+      // No fix in time (indoors, say). Where the phone last was will do.
+      // Browsers don't keep one.
+      final last = kIsWeb
+          ? null
+          : await Geolocator.getLastKnownPosition(
+              forceAndroidLocationManager: onAndroid);
+      return last == null ? null : GeoPoint(last.latitude, last.longitude);
+    }
   } catch (e) {
     // No location hardware, timed out, or (in tests) no plugin.
     debugPrint('Could not get the location: $e');

@@ -52,6 +52,9 @@ joins a group the demo student isn't in yet.
 | A call to Supabase | `lib/data/supabase_backend.dart` — every one is in this file |
 | The notifications inbox | `lib/screens/notifications.dart` |
 | Phone notifications | `lib/services/push.dart` |
+| Where distances are measured from | `lib/services/location.dart` |
+| Texting from the host's phone | `lib/services/texting.dart` |
+| The Accept / Decline card | `lib/widgets/request_card.dart` |
 | The app icon (Android and web) | `tool/make_icons.py`, then run `python tool/make_icons.py` |
 | How rows from Supabase become outings, groups and people | `lib/data/snapshot.dart` |
 | A rule (who can see an outing, hard limits, invite codes) | `supabase/migrations/` (and `repo.dart` for demo mode) |
@@ -85,8 +88,18 @@ student may see and rebuilds the screens when it changes.
 ## What works, and what doesn't yet
 
 Connected to Supabase: sign-in, profiles, the feed and map, posting, editing,
-cancelling, joining, groups, friends, blocking, reports, the notification
-preference, and alerts.
+cancelling, joining, "approve requests", groups, friends, blocking, reports,
+the notification preference, and alerts.
+
+**Approve requests:** a host can tick "Approve each person before they join"
+when posting or editing. Join then reads "Ask to join", and the person waits
+until the host taps Accept or Decline on the outing's page. Requests waiting
+for you are listed at the top of the inbox and light the bell. The person who
+asked isn't notified of the answer; the outing's page shows it.
+
+**Distances:** "Nearest first" asks for your location the first time you tap
+it (the phone's, or the browser's on the web). Until you allow it, and
+whenever it isn't available, distances are measured from Sproul Plaza.
 
 **Alerts:** when you share an outing with friends or a group, each person
 gets one notification. It appears in their inbox (the bell on the feed, at
@@ -98,21 +111,26 @@ only; see below.
 Not there yet:
 
 - **Texts and calls:** need Twilio secrets (see `supabase/README.md`).
-  Free-mode texting from the host's phone is not built in the app.
+  Without them the app texts in free mode: after you post, your outing's
+  page offers "Open Messages", which opens your phone's Messages app with
+  the invitation and the numbers of the people who chose texts, for you to
+  send. That only has anyone to text once people can confirm a phone number,
+  which needs the Twilio Verify secrets (next point), so it has not been
+  seen working end to end.
 - **Phone notifications** work on Android only, and only after the Firebase
   setup below. iPhone needs a Mac and Apple's developer program. On the web,
   alerts are seen in the inbox.
 - **Phone confirmation** answers "isn't set up yet" until the Twilio Verify
   secrets are set, so everyone stays on app notifications.
-- **Place search** still suggests from the built-in list in
-  `lib/data/places.dart`; the `places-search` function isn't called yet.
-- **Device location:** distances are measured from Sproul Plaza
-  (`lib/services/location.dart`).
+- **Place search** asks the `places-search` function for real places, but
+  that needs a Google Places key: set the secret `GOOGLE_PLACES_API_KEY`
+  (see `supabase/README.md`). Until then the "Where" field suggests from the
+  built-in list in `lib/data/places.dart`, and always accepts free text.
 - **Sign-in on phones** opens Google in the browser and returns through
-  `edu.berkeley.tagalong://login-callback`. This is set up but has not been
-  run on a phone. The native Google account picker from the PRD is not built.
-- **Not built in the app:** "approve requests" mode for hosts (the backend
-  supports it), and chat (a stretch goal).
+  `edu.berkeley.tagalong://login-callback` (works on the Android emulator).
+  The native Google account picker from the PRD is not built.
+- **Not built:** chat inside an outing and suggesting a category from the
+  text (both stretch goals in the PRD).
 
 ## Phone notifications (Android)
 

@@ -215,7 +215,9 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
                   AppIcons.check,
                   isHost
                       ? 'You approve each person before they join'
-                      : '${host.firstName} approves each person before they join'),
+                      : '${host.firstName} approves each person before they join',
+                  // The check mark is drawn white, for ticked boxes.
+                  iconColor: AppColors.iconMuted),
             _Detail(
               AppIcons.users18,
               'Visible to ${repo.visibilityLabel(o)}',

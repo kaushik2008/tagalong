@@ -118,7 +118,7 @@ CLI runs through `npx` with nothing to install.
    | `TWILIO_VERIFY_SERVICE_SID` | verify-phone | Phone numbers can't be confirmed, so everyone stays on app notifications |
    | `TWILIO_WEBHOOK_URL` | twilio-inbound | Set it to the function's public URL, the same one you give Twilio |
    | `FCM_SERVICE_ACCOUNT` | notify-outing | No phone notifications; alerts still appear in the app's inbox. Its value is the whole service-account JSON file from Firebase; paste it in the dashboard under Edge Functions → Secrets |
-   | `GOOGLE_PLACES_API_KEY` | places-search | "Where" is free text only |
+   | `GOOGLE_PLACES_API_KEY` | places-search | "Where" suggests from the app's built-in list of Berkeley places, and takes free text. The key is a Google Cloud API key with "Places API (New)" enabled |
 
    ```
    npx supabase secrets set TWILIO_ACCOUNT_SID=AC… TWILIO_AUTH_TOKEN=…
@@ -136,11 +136,14 @@ Every call is in `lib/data/supabase_backend.dart`.
 | Load what the student may see | `get_my_profile()`, then plain reads of `profiles`, `groups` (with members), `friendships`, `blocks` and `outings` (with attendees and who it's shared with) | F4 to F7, F10 |
 | Decide what is in the feed and map, and in what order | `feed_outings` (tab, time window, categories, friends going and sort, in one query) | F4 |
 | Post, edit, cancel | `create_outing`, `update_outing`, `cancel_outing` | F2 |
-| Join, leave | `join_outing`, `leave_outing` | F5 |
+| Join (or ask to), leave | `join_outing`, `leave_outing` | F5, F9 |
+| Accept or decline someone asking to join | `respond_join_request` | F9 |
+| Search for a place | the `places-search` Edge Function | F2 |
 | Hear about changes live | Realtime on `outings`, `outing_members` and `notifications` | F5, F12 |
 | Show the inbox, mark it read | a read of `notifications`, and an update of `read_at` | F12 |
 | Register a phone for notifications | `set_push_token` | F12 |
 | Alert the people it was shared with | the `notify-outing` Edge Function | F12 |
+| Text them from the host's phone when there is no Twilio account | `claim_device_sms_targets` | F12 |
 | Edit name, year, major | an update on the `profiles` view | F7 |
 | Profile counts | `profile_stats` | F7, F10 |
 | Choose app, text or call | `set_notify_channel`, the `verify-phone` Edge Function | F11 |
@@ -148,9 +151,9 @@ Every call is in `lib/data/supabase_backend.dart`.
 | Friends | `send_friend_request`, `respond_friend_request`, `remove_friend` | F10 |
 | Block, report | `block_user`, `unblock_user`, an insert into `reports` | F9 |
 
-Written and tested in the database but not called by the app yet:
-`respond_join_request`, `claim_device_sms_targets`, `friend_status`,
-`mutual_friend_count`, `hosted_count` and the `places-search` Edge Function.
+Written and tested in the database but not called by the app:
+`friend_status`, `mutual_friend_count` and `hosted_count` (the app gets the
+same numbers from `profile_stats` and its own copy of the data).
 
 Each function's parameters are listed at the top of its definition in the
 migration files. Errors come back as a sentence the app can show as is
