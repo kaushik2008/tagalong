@@ -381,5 +381,38 @@ void main() {
       expect(repo.hostedCount(jordan), 2);
       expect(repo.mutualFriendCount(jordan), 1);
     });
+
+    // testWidgets, because it lets the test move the clock forward.
+    testWidgets('reloading stops while the app is hidden and resumes at once',
+        (tester) async {
+      final fake = FakeBackend();
+      final repo = Repo(clock: () => fixtureNow, backend: fake);
+      fake.userSignsIn();
+      await tester.pump();
+      expect(repo.signedIn, isTrue);
+
+      // On screen: the safety-net reload runs every 20 seconds.
+      var loads = fake.loads;
+      await tester.pump(const Duration(seconds: 21));
+      expect(fake.loads, loads + 1);
+
+      // Hidden (home screen, another app, another tab): nothing is asked.
+      repo.appHidden();
+      loads = fake.loads;
+      await tester.pump(const Duration(minutes: 2));
+      expect(fake.loads, loads);
+
+      // Back: one reload straight away. Phones report both "shown" and
+      // "resumed", which must not mean two reloads.
+      repo.appShown();
+      repo.appShown();
+      await tester.pump();
+      expect(fake.loads, loads + 1);
+      // And the 20-second reload is running again.
+      await tester.pump(const Duration(seconds: 21));
+      expect(fake.loads, loads + 2);
+
+      repo.dispose();
+    });
   });
 }

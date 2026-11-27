@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The gold "TA" of the home-screen icon (Android 8 and later).
+     Made by tool/make_icons.py; change the shapes there, not here. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FDB515"
+        android:pathData="M37.17,44.10 L53.01,44.10 L53.01,48.32 L37.17,48.32 Z M42.98,44.10 L47.20,44.10 L47.20,63.90 L42.98,63.90 Z M51.69,63.90 L56.24,63.90 L63.31,44.10 L58.75,44.10 Z M70.83,63.90 L66.28,63.90 L59.21,44.10 L63.77,44.10 Z M55.32,55.65 L67.20,55.65 L67.20,59.28 L55.32,59.28 Z" />
+</vector>

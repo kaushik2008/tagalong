@@ -52,6 +52,7 @@ joins a group the demo student isn't in yet.
 | A call to Supabase | `lib/data/supabase_backend.dart` — every one is in this file |
 | The notifications inbox | `lib/screens/notifications.dart` |
 | Phone notifications | `lib/services/push.dart` |
+| The app icon (Android and web) | `tool/make_icons.py`, then run `python tool/make_icons.py` |
 | How rows from Supabase become outings, groups and people | `lib/data/snapshot.dart` |
 | A rule (who can see an outing, hard limits, invite codes) | `supabase/migrations/` (and `repo.dart` for demo mode) |
 | The demo people, groups and outings | `lib/data/seed.dart` (demo mode), `supabase/seed.sql` (database) |
@@ -78,7 +79,8 @@ student may see and rebuilds the screens when it changes.
   applied locally so the list is never blank.
 - **Staying live:** Supabase Realtime tells the Repo when an outing or
   attendee list changes, and it reloads. As a safety net it also reloads every
-  20 seconds.
+  20 seconds. That stops while the app is off screen (phones cut off the
+  network for apps in the background) and it reloads the moment you come back.
 
 ## What works, and what doesn't yet
 

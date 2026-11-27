@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The small "TA" shown on phone notifications.
+     Made by tool/make_icons.py; change the shapes there, not here. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M2.00,6.12 L11.41,6.12 L11.41,8.63 L2.00,8.63 Z M5.45,6.12 L7.96,6.12 L7.96,17.88 L5.45,17.88 Z M10.63,17.88 L13.33,17.88 L17.53,6.12 L14.82,6.12 Z M22.00,17.88 L19.29,17.88 L15.10,6.12 L17.80,6.12 Z M12.78,12.98 L19.84,12.98 L19.84,15.14 L12.78,15.14 Z" />
+</vector>

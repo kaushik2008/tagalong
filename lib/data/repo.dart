@@ -296,7 +296,7 @@ class Repo extends ChangeNotifier {
   Future<void> _onUser(String? userId) async {
     restoring = false;
     if (userId == null) {
-      _poll?.cancel();
+      _stopPolling();
       _debounce?.cancel();
       _stats.clear();
       final wasSignedIn = _signedIn;
@@ -316,10 +316,7 @@ class Repo extends ChangeNotifier {
     try {
       _apply(await _backend!.load());
       _signedIn = true;
-      // Safety net under Realtime: also reload every 20 seconds.
-      _poll?.cancel();
-      _poll = Timer.periodic(
-          const Duration(seconds: 20), (_) => _refreshQuietly());
+      _startPolling();
     } on RuleError catch (e) {
       signInError = e.message;
     } finally {
@@ -401,6 +398,38 @@ class Repo extends ChangeNotifier {
   /// A background reload: if it fails, the next one will catch up.
   void _refreshQuietly() {
     refresh().catchError((Object e) => debugPrint('Reload failed: $e'));
+  }
+
+  /// Safety net under Realtime: also reload every 20 seconds.
+  void _startPolling() {
+    _poll?.cancel();
+    _poll =
+        Timer.periodic(const Duration(seconds: 20), (_) => _refreshQuietly());
+  }
+
+  void _stopPolling() {
+    _poll?.cancel();
+    _poll = null;
+  }
+
+  /// The app left the screen: on a phone, the home screen or another app;
+  /// on the web, another tab. Phones cut off the network for apps in the
+  /// background, so the 20-second reload would only fail there. It stops
+  /// until the app is back.
+  void appHidden() => _stopPolling();
+
+  /// The app is on screen again. Reload now, so what you see (the bell
+  /// included) isn't up to 20 seconds old, and start the regular reload
+  /// again. Safe to call more than once.
+  void appShown() {
+    if (isDemo || !_signedIn || _poll != null) return;
+    _startPolling();
+    refresh().catchError((Object e) {
+      // A phone's network can take a moment to come back. Try once more.
+      debugPrint('Reload failed, trying again shortly: $e');
+      _debounce?.cancel();
+      _debounce = Timer(const Duration(seconds: 2), _refreshQuietly);
+    });
   }
 
   /// The server reported a change. Several often arrive together, so wait a

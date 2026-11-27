@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The navy behind the home-screen icon (AppColors.navy in lib/theme.dart). -->
+    <color name="ic_launcher_background">#0B1F3A</color>
+    <!-- The colour Android tints the small icon and app name with on a
+         notification. -->
+    <color name="notification_accent">#0B1F3A</color>
+</resources>

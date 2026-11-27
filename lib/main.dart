@@ -46,10 +46,18 @@ class TagAlongApp extends StatefulWidget {
 class _TagAlongAppState extends State<TagAlongApp> {
   late final GoRouter _router = createRouter(widget.repo);
   final _filters = FeedFilters();
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    // Stop reloading while the app is off screen, and reload the moment it
+    // comes back (see Repo.appHidden and Repo.appShown).
+    _lifecycle = AppLifecycleListener(
+      onHide: widget.repo.appHidden,
+      onShow: widget.repo.appShown,
+      onResume: widget.repo.appShown,
+    );
     // Phone notifications (Android). Tapping one opens its outing.
     unawaited(PushService.start(
       repo: widget.repo,
@@ -59,6 +67,7 @@ class _TagAlongAppState extends State<TagAlongApp> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _router.dispose();
     _filters.dispose();
     super.dispose();
