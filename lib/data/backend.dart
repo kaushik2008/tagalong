@@ -2,6 +2,43 @@ import '../models/category.dart';
 import '../models/outing.dart';
 import 'snapshot.dart';
 
+/// The feed's filter chips and sort, as sent to the server.
+class FeedQuery {
+  const FeedQuery({
+    required this.tab,
+    required this.time,
+    required this.from,
+    required this.to,
+    required this.categories,
+    required this.friendsGoing,
+    required this.sort,
+    required this.lat,
+    required this.lng,
+  });
+
+  final FeedTab tab;
+
+  /// The time chip, and the window it means right now: outings starting at
+  /// or after [from] and before [to]. Null means no limit on that side.
+  final TimeFilter? time;
+  final DateTime? from;
+  final DateTime? to;
+  final Set<Category> categories;
+  final bool friendsGoing;
+  final FeedSort sort;
+
+  /// Where "nearest" is measured from.
+  final double lat;
+  final double lng;
+
+  /// Identifies the chip settings (not the moment), so the same settings
+  /// aren't asked for twice in a row.
+  String get key {
+    final names = [for (final c in categories) c.name]..sort();
+    return '${tab.name}|${time?.name}|${names.join(',')}|$friendsGoing|${sort.name}';
+  }
+}
+
 /// What the app needs from a server. [SupabaseBackend] is the real one;
 /// tests use a fake. Every method throws a RuleError with a sentence the app
 /// can show when the server says no or can't be reached.
@@ -24,6 +61,11 @@ abstract class Backend {
 
   Future<Snapshot> load();
   Future<ProfileStats> profileStats(String userId);
+
+  /// feed_outings(): the ids of the outings in the feed for these filters,
+  /// in the order to show them. The tab, every chip and the sort are applied
+  /// by the database in one query.
+  Future<List<String>> feedIds(FeedQuery query);
 
   /// Fires when something the student can see changes on the server
   /// (someone joins, an outing is edited). The Repo reloads in response.

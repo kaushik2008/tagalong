@@ -172,6 +172,65 @@ void main() {
           ['South Bay trip to Santana Row']);
     });
 
+    test('the database decides what is in the feed, and in what order',
+        () async {
+      final (repo, fake) = await _signedIn();
+
+      // Asked the moment a screen wants the feed; the local copy fills in
+      // until the answer arrives, and both agree.
+      final local = repo.feed().map((o) => o.id).toList();
+      await pumpEventQueue();
+      expect(fake.feedQueries, ['explore|null||false|soonest']);
+      expect(repo.feed().map((o) => o.id), local);
+      expect(fake.feedQueries.length, 1, reason: 'not asked twice for the same chips');
+
+      // Different chips are a new question, and the server's answer wins
+      // even when it disagrees with the local filter.
+      final serverSays = [local[3], local[0]];
+      fake.feedAnswer = serverSays;
+      repo.feed(categories: {Category.food}, sort: FeedSort.nearest);
+      await pumpEventQueue();
+      expect(fake.feedQueries.last, 'explore|null|food|false|nearest');
+      expect(
+        repo
+            .feed(categories: {Category.food}, sort: FeedSort.nearest)
+            .map((o) => o.id),
+        serverSays,
+      );
+    });
+
+    test('the time chip is sent as a window', () async {
+      final (repo, fake) = await _signedIn();
+      repo.feed(time: TimeFilter.tomorrow);
+      await pumpEventQueue();
+      expect(fake.feedQueries.last, 'explore|tomorrow||false|soonest');
+      final tomorrow = repo.feed(time: TimeFilter.tomorrow);
+      expect(tomorrow, isNotEmpty);
+      final day = fixtureNow.add(const Duration(days: 1)).day;
+      expect(tomorrow.every((o) => o.startsAt.day == day), isTrue);
+    });
+
+    test('it is asked again after the data changes', () async {
+      final (repo, fake) = await _signedIn();
+      repo.feed();
+      await pumpEventQueue();
+      await repo.joinOuting(_outingNamed(repo, 'Dinner at Crossroads').id);
+      repo.feed();
+      await pumpEventQueue();
+      expect(fake.feedQueries.length, 2);
+    });
+
+    test('if the feed query fails, the local copy is filtered instead',
+        () async {
+      final (repo, fake) = await _signedIn();
+      fake.feedIsDown = true;
+      repo.feed();
+      await pumpEventQueue();
+      final feed = repo.feed();
+      expect(feed, isNotEmpty);
+      expect(feed.every((o) => o.isPublic), isTrue);
+    });
+
     test('friends going is worked out from your own friendships', () async {
       final (repo, _) = await _signedIn();
       // Jordan hosts it; Priya is going. Both are Maya's friends.

@@ -177,6 +177,30 @@ void main() {
     });
   });
 
+  group('time chips', () {
+    test('each means a window of time', () {
+      final wednesday = DateTime(2026, 11, 18, 12);
+      expect(timeWindow(TimeFilter.now, wednesday),
+          (from: null, to: DateTime(2026, 11, 18, 14)));
+      expect(timeWindow(TimeFilter.tonight, wednesday),
+          (from: DateTime(2026, 11, 18, 17), to: DateTime(2026, 11, 19)));
+      expect(timeWindow(TimeFilter.tomorrow, wednesday),
+          (from: DateTime(2026, 11, 19), to: DateTime(2026, 11, 20)));
+      // Saturday the 21st through Sunday the 22nd.
+      expect(timeWindow(TimeFilter.weekend, wednesday),
+          (from: DateTime(2026, 11, 21), to: DateTime(2026, 11, 23)));
+    });
+
+    test('on a weekend, "this weekend" is what is left of it', () {
+      final saturday = DateTime(2026, 11, 21, 9);
+      final sunday = DateTime(2026, 11, 22, 9);
+      expect(timeWindow(TimeFilter.weekend, saturday),
+          (from: DateTime(2026, 11, 21), to: DateTime(2026, 11, 23)));
+      expect(timeWindow(TimeFilter.weekend, sunday),
+          (from: DateTime(2026, 11, 22), to: DateTime(2026, 11, 23)));
+    });
+  });
+
   group('groups', () {
     test('join by code, and only admins can reset it', () async {
       final repo = _repo();

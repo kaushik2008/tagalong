@@ -99,6 +99,38 @@ class FakeBackend implements Backend {
   Future<ProfileStats> profileStats(String userId) async =>
       ProfileStats.fromRow(rows['stats_jordan'] as Map<String, dynamic>);
 
+  /// Every feed question asked, by chip settings.
+  final feedQueries = <String>[];
+
+  /// If set, the feed answers exactly this, whatever was asked.
+  List<String>? feedAnswer;
+
+  /// Makes the feed query fail, as if the server couldn't be reached.
+  bool feedIsDown = false;
+
+  /// Applies the filters the way feed_outings does (friends-going aside).
+  @override
+  Future<List<String>> feedIds(FeedQuery q) async {
+    feedQueries.add(q.key);
+    if (feedIsDown) throw RuleError('Couldn\'t reach TagAlong.');
+    if (feedAnswer != null) return feedAnswer!;
+    final cutoff = fixtureNow.subtract(const Duration(hours: 2));
+    DateTime startOf(Map<String, dynamic> o) =>
+        DateTime.parse(o['starts_at'] as String);
+    final matching = _outings.cast<Map<String, dynamic>>().where((o) {
+      final at = startOf(o);
+      return o['status'] == 'active' &&
+          at.isAfter(cutoff) &&
+          (o['is_public'] == true) == (q.tab == FeedTab.explore) &&
+          (q.from == null || !at.isBefore(q.from!)) &&
+          (q.to == null || at.isBefore(q.to!)) &&
+          (q.categories.isEmpty ||
+              q.categories.any((c) => c.name == o['category']));
+    }).toList()
+      ..sort((a, b) => startOf(a).compareTo(startOf(b)));
+    return [for (final o in matching) o['id'] as String];
+  }
+
   @override
   Future<void> updateProfile({
     required String name,

@@ -16,6 +16,31 @@ import 'snapshot.dart';
 
 export 'rule_error.dart';
 
+/// What a time chip means at this moment, as a window: outings starting at
+/// or after `from` and before `to`. Demo mode filters with it directly;
+/// connected mode sends it to feed_outings(), so both agree.
+///
+///   Now           anything starting within the next 2 hours
+///   Tonight       today from 5 PM to midnight
+///   Tomorrow      all of tomorrow
+///   This weekend  the coming Saturday and Sunday, or what's left of them
+({DateTime? from, DateTime? to}) timeWindow(TimeFilter filter, DateTime now) {
+  DateTime day(int daysAhead, [int hour = 0]) =>
+      DateTime(now.year, now.month, now.day + daysAhead, hour);
+  switch (filter) {
+    case TimeFilter.now:
+      return (from: null, to: now.add(const Duration(hours: 2)));
+    case TimeFilter.tonight:
+      return (from: day(0, 17), to: day(1));
+    case TimeFilter.tomorrow:
+      return (from: day(1), to: day(2));
+    case TimeFilter.weekend:
+      final untilSaturday = max(0, DateTime.saturday - now.weekday);
+      final untilMonday = DateTime.sunday - now.weekday + 1;
+      return (from: day(untilSaturday), to: day(untilMonday));
+  }
+}
+
 /// All of the app's data, in one place. Screens read it with
 /// `RepoScope.of(context)` and rebuild whenever it changes.
 ///
@@ -329,6 +354,9 @@ class Repo extends ChangeNotifier {
     notifyChannel = s.notifyChannel;
     phone = s.phone;
     phoneVerified = s.phoneVerified;
+    // The data changed, so the feed's last answer is out of date. The next
+    // time a screen asks for the feed, the server is asked again.
+    _feedKey = null;
 
     // "3 mutual friends" under each request needs the server's count.
     for (final id in {...s.incomingRequestIds, ...s.sentRequestIds}) {
@@ -683,31 +711,90 @@ class Repo extends ChangeNotifier {
       !o.cancelled && o.startsAt.isAfter(now.subtract(const Duration(hours: 2)));
 
   bool matchesTime(Outing o, TimeFilter filter) {
-    final today = dateOnly(now);
-    final day = dateOnly(o.startsAt);
-    switch (filter) {
-      case TimeFilter.now:
-        return o.startsAt.isBefore(now.add(const Duration(hours: 2)));
-      case TimeFilter.tonight:
-        return day == today && o.startsAt.hour >= 17;
-      case TimeFilter.tomorrow:
-        return day == DateTime(today.year, today.month, today.day + 1);
-      case TimeFilter.weekend:
-        // The coming Saturday and Sunday (or what's left of them).
-        if (o.startsAt.weekday < DateTime.saturday) return false;
-        final daysAhead = day.difference(today).inDays;
-        return daysAhead >= 0 && daysAhead <= DateTime.sunday - today.weekday;
-    }
+    final window = timeWindow(filter, now);
+    final from = window.from;
+    final to = window.to;
+    return (from == null || !o.startsAt.isBefore(from)) &&
+        (to == null || o.startsAt.isBefore(to));
   }
 
-  /// The feed and the map: the tab, every filter chip and the sort, applied
-  /// to the outings this student can see.
+  // Connected mode: the server's answer for the chips currently selected.
+  String? _feedKey;
+  List<String>? _feedIds;
+
+  /// The feed and the map: the tab, every filter chip and the sort.
+  ///
+  /// When connected, the database decides which outings are in the feed and
+  /// in what order (feed_outings, one query). Until its answer arrives, and
+  /// if it can't be reached, the same filters are applied here to the local
+  /// copy, so the list is never blank.
   List<Outing> feed({
     FeedTab tab = FeedTab.explore,
     TimeFilter? time,
     Set<Category> categories = const {},
     bool friendsGoing = false,
     FeedSort sort = FeedSort.soonest,
+  }) {
+    final local = _localFeed(
+      tab: tab,
+      time: time,
+      categories: categories,
+      friendsGoing: friendsGoing,
+      sort: sort,
+    );
+    if (isDemo || !_signedIn) return local;
+
+    final window = time == null
+        ? (from: null, to: null)
+        : timeWindow(time, now);
+    final query = FeedQuery(
+      tab: tab,
+      time: time,
+      from: window.from,
+      to: window.to,
+      categories: categories,
+      friendsGoing: friendsGoing,
+      sort: sort,
+      lat: location.current.lat,
+      lng: location.current.lng,
+    );
+    if (query.key != _feedKey) {
+      // Different chips, or the data changed since the last answer.
+      _feedKey = query.key;
+      _feedIds = null;
+      unawaited(_askServerForFeed(query));
+    }
+    final ids = _feedIds;
+    if (ids == null) return local;
+    final byId = {for (final o in outings) o.id: o};
+    return [for (final id in ids) ?byId[id]];
+  }
+
+  Future<void> _askServerForFeed(FeedQuery query) async {
+    final List<String> ids;
+    try {
+      ids = await _backend!.feedIds(query);
+    } on RuleError catch (e) {
+      debugPrint('feed_outings failed, filtering locally: ${e.message}');
+      return;
+    }
+    if (query.key != _feedKey) return; // the chips changed while waiting
+    _feedIds = ids;
+    // The server knows of an outing the local copy doesn't have yet: reload
+    // (once per outing, so one that never arrives can't cause a loop).
+    final unseen = ids.where((id) => outing(id) == null && _chasedIds.add(id));
+    if (unseen.isNotEmpty) _refreshSoon();
+    notifyListeners();
+  }
+
+  final Set<String> _chasedIds = {};
+
+  List<Outing> _localFeed({
+    required FeedTab tab,
+    required TimeFilter? time,
+    required Set<Category> categories,
+    required bool friendsGoing,
+    required FeedSort sort,
   }) {
     final result = outings.where((o) {
       if (!isUpcoming(o) || !canSee(o)) return false;

@@ -69,6 +69,11 @@ student may see and rebuilds the screens when it changes.
 - **Changing:** every change (post, join, add friend…) calls a database
   function, which checks the rules. Then the Repo reloads. A refusal comes
   back as a sentence and is shown as is ("This outing is full.").
+- **The feed:** the tab, every filter chip and the sort are applied by the
+  database in one query (`feed_outings`). It answers with which outings to
+  show and in what order; their details come from the local copy. While the
+  answer is on its way, or if it can't be fetched, the same filters are
+  applied locally so the list is never blank.
 - **Staying live:** Supabase Realtime tells the Repo when an outing or
   attendee list changes, and it reloads. As a safety net it also reloads every
   20 seconds.
@@ -81,10 +86,6 @@ preference.
 
 Not there yet:
 
-- **Feed filters run in the app,** over what the database returned, not in the
-  `feed_outings` database function (which exists and is tested). The PRD asks
-  for one database query; switching over is a contained change in
-  `repo.dart`.
 - **Alerts:** posting calls the `notify-outing` function, which does nothing
   until it is deployed and Twilio or Firebase secrets are set. Free-mode
   texting from the host's phone is not built in the app.
@@ -102,12 +103,21 @@ Not there yet:
 
 ## Deploy the web build
 
+The live site is https://tagalong-drab.vercel.app. To update it:
+
 ```
-flutter build web --release --dart-define-from-file=env.json --dart-define=APP_URL=https://your-app.vercel.app
+python tool/deploy_web.py --prod
 ```
 
-Deploy the `build/web` folder to Vercel, and add the Vercel address to the
-redirect URLs in Supabase so Google sign-in can return to it.
-`web/vercel.json` is copied into the build and sends every path to
-`index.html`, so links like `/join/K7PQ2X` open correctly. To try the built
-site locally first: `python tool/serve_web.py` (port 8123).
+That builds the site with `env.json` and uploads the finished files (Vercel
+can't build Flutter itself). Without `--prod` it makes a preview deployment
+with its own address. It needs `vercel login` once. Every path is served by
+the app, so links like `/join/K7PQ2X` open correctly.
+
+Google sign-in only returns to addresses listed in Supabase under
+Authentication → URL Configuration, so the live address has to be there
+(`https://tagalong-drab.vercel.app/**`), and it should be the Site URL.
+
+To try a built site locally first: `flutter build web
+--dart-define-from-file=env.json`, then `python tool/serve_web.py`
+(port 8123).

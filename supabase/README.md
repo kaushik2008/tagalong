@@ -69,8 +69,8 @@ CLI runs through `npx` with nothing to install.
      ```
 
      The first is `flutter run` on the web, the second is the local preview
-     of a built site, the third is the phone apps. Add your Vercel address
-     (`https://your-app.vercel.app/**`) once you deploy.
+     of a built site, the third is the phone apps. Add the live site too
+     (`https://tagalong-drab.vercel.app/**`) and make it the Site URL.
 
    Non-Berkeley accounts are rejected by the database itself (the
    `handle_new_user` trigger), whatever the app does.
@@ -122,6 +122,7 @@ Every call is in `lib/data/supabase_backend.dart`.
 | The app wants to… | It calls | PRD |
 | --- | --- | --- |
 | Load what the student may see | `get_my_profile()`, then plain reads of `profiles`, `groups` (with members), `friendships`, `blocks` and `outings` (with attendees and who it's shared with) | F4 to F7, F10 |
+| Decide what is in the feed and map, and in what order | `feed_outings` (tab, time window, categories, friends going and sort, in one query) | F4 |
 | Post, edit, cancel | `create_outing`, `update_outing`, `cancel_outing` | F2 |
 | Join, leave | `join_outing`, `leave_outing` | F5 |
 | Hear about changes live | Realtime on `outings` and `outing_members` | F5 |
@@ -134,7 +135,6 @@ Every call is in `lib/data/supabase_backend.dart`.
 | Block, report | `block_user`, `unblock_user`, an insert into `reports` | F9 |
 
 Written and tested in the database but not called by the app yet:
-`feed_outings` and the `outing_cards` view (the app filters the feed itself),
 `respond_join_request`, `claim_device_sms_targets`, `friend_status`,
 `mutual_friend_count`, `hosted_count`, `set_push_token` and the
 `places-search` Edge Function.

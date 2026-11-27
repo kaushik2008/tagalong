@@ -148,6 +148,25 @@ class SupabaseBackend implements Backend {
       });
 
   @override
+  Future<List<String>> feedIds(FeedQuery q) => _guard(() async {
+        final rows = await _client.rpc('feed_outings', params: {
+          'p_tab': q.tab == FeedTab.explore ? 'explore' : 'friends_groups',
+          'p_from': q.from?.toUtc().toIso8601String(),
+          'p_to': q.to?.toUtc().toIso8601String(),
+          'p_categories': q.categories.isEmpty
+              ? null
+              : [for (final c in q.categories) c.name],
+          'p_friends_going': q.friendsGoing,
+          'p_sort': q.sort == FeedSort.nearest ? 'nearest' : 'soonest',
+          'p_lat': q.lat,
+          'p_lng': q.lng,
+        }) as List;
+        return [
+          for (final row in rows) (row as Map<String, dynamic>)['id'] as String,
+        ];
+      });
+
+  @override
   Stream<void> get remoteChanges => _remote.stream;
 
   /// Realtime: the database pushes a message whenever an outing or an
