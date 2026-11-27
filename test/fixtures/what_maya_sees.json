@@ -1,0 +1,693 @@
+{
+ "me": {
+  "id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
+  "name": "Maya Rodriguez",
+  "year": "2nd year",
+  "email": "tagalong.demo.maya@berkeley.edu",
+  "major": "Data Science",
+  "phone": null,
+  "avatar_url": null,
+  "created_at": "2026-11-27T05:52:38.616+00:00",
+  "push_token": null,
+  "sms_opt_in_at": null,
+  "notify_channel": "app",
+  "phone_verified_at": null
+ },
+ "profiles": [
+  {
+   "id": "40e16329-ce47-9492-400b-a45fa0277198",
+   "name": "Alex Nguyen",
+   "year": "1st year",
+   "major": "EECS"
+  },
+  {
+   "id": "388869c0-9f1b-debe-702a-ddaec2f7ec6e",
+   "name": "Dev Patel",
+   "year": "1st year",
+   "major": "Computer Science"
+  },
+  {
+   "id": "be273d2c-37c8-c558-87ec-9969c4d9c96e",
+   "name": "Elena Park",
+   "year": "3rd year",
+   "major": "Architecture"
+  },
+  {
+   "id": "1bbf9a70-9308-b260-dda7-0e0dc94f0d4d",
+   "name": "Jordan Lee",
+   "year": "2nd year",
+   "major": "Economics"
+  },
+  {
+   "id": "7e8912b6-7a0b-ccab-cc55-502667ff28b0",
+   "name": "Liam Okafor",
+   "year": "2nd year",
+   "major": "Physics"
+  },
+  {
+   "id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
+   "name": "Maya Rodriguez",
+   "year": "2nd year",
+   "major": "Data Science"
+  },
+  {
+   "id": "fa58cf2c-893f-8c93-1f8f-3849d91fcb63",
+   "name": "Noah Chen",
+   "year": "2nd year",
+   "major": "Mechanical Engineering"
+  },
+  {
+   "id": "887e705e-53b7-4237-e2c1-9070cbf5d794",
+   "name": "Priya Shah",
+   "year": "1st year",
+   "major": "Bioengineering"
+  },
+  {
+   "id": "b907f3af-93c2-ba82-724f-cd005a3bf197",
+   "name": "Sam Kim",
+   "year": "1st year",
+   "major": "Cognitive Science"
+  },
+  {
+   "id": "a0db3c0c-512e-dca9-48e3-48b60a8e006a",
+   "name": "Zoe Martinez",
+   "year": "1st year",
+   "major": "Political Science"
+  }
+ ],
+ "groups": [
+  {
+   "id": "c642afad-636a-4b91-a8e9-01b36875a94f",
+   "name": "Showcase",
+   "invite_code": "SHOW26",
+   "group_members": [
+    {
+     "role": "admin",
+     "user_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "role": "member",
+     "user_id": "1bbf9a70-9308-b260-dda7-0e0dc94f0d4d",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    }
+   ]
+  },
+  {
+   "id": "3cc1cfc0-11ea-497d-b7ed-ad08bc3f9ab6",
+   "name": "Unit 2, Floor 4",
+   "invite_code": "K7PQ2X",
+   "group_members": [
+    {
+     "role": "admin",
+     "user_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "role": "member",
+     "user_id": "1bbf9a70-9308-b260-dda7-0e0dc94f0d4d",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "role": "member",
+     "user_id": "887e705e-53b7-4237-e2c1-9070cbf5d794",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "role": "member",
+     "user_id": "40e16329-ce47-9492-400b-a45fa0277198",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "role": "member",
+     "user_id": "b907f3af-93c2-ba82-724f-cd005a3bf197",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "role": "member",
+     "user_id": "a0db3c0c-512e-dca9-48e3-48b60a8e006a",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "role": "member",
+     "user_id": "7e8912b6-7a0b-ccab-cc55-502667ff28b0",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    }
+   ]
+  }
+ ],
+ "friendships": [
+  {
+   "status": "accepted",
+   "addressee_id": "1bbf9a70-9308-b260-dda7-0e0dc94f0d4d",
+   "requester_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8"
+  },
+  {
+   "status": "accepted",
+   "addressee_id": "887e705e-53b7-4237-e2c1-9070cbf5d794",
+   "requester_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8"
+  },
+  {
+   "status": "pending",
+   "addressee_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
+   "requester_id": "388869c0-9f1b-debe-702a-ddaec2f7ec6e"
+  },
+  {
+   "status": "pending",
+   "addressee_id": "be273d2c-37c8-c558-87ec-9969c4d9c96e",
+   "requester_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8"
+  }
+ ],
+ "blocks": [
+  {
+   "blocked_id": "7e8912b6-7a0b-ccab-cc55-502667ff28b0"
+  }
+ ],
+ "outings": [
+  {
+   "id": "e5ab98ff-25ba-4a52-9914-0662d39e954b",
+   "lat": 37.869,
+   "lng": -122.2678,
+   "what": "Target run on Shattuck",
+   "status": "active",
+   "host_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
+   "category": "errands",
+   "is_public": true,
+   "series_id": null,
+   "starts_at": "2026-11-27T07:00:00+00:00",
+   "created_at": "2026-11-27T05:52:38.616+00:00",
+   "hard_limit": true,
+   "place_name": "Target Berkeley Central",
+   "repeat_days": [],
+   "expected_size": 4,
+   "outing_groups": [],
+   "place_address": "2187 Shattuck Ave",
+   "estimated_cost": 0,
+   "outing_members": [
+    {
+     "status": "joined",
+     "user_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
+     "joined_at": "2026-11-27T04:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "b907f3af-93c2-ba82-724f-cd005a3bf197",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    }
+   ],
+   "outing_recipients": [],
+   "requires_approval": false,
+   "share_with_friends": false
+  },
+  {
+   "id": "bb66fc50-5d4a-4fb7-bbab-5b4d3b7535c0",
+   "lat": 37.8672,
+   "lng": -122.2565,
+   "what": "Dinner at Crossroads",
+   "status": "active",
+   "host_id": "be273d2c-37c8-c558-87ec-9969c4d9c96e",
+   "category": "food",
+   "is_public": true,
+   "series_id": null,
+   "starts_at": "2026-11-27T07:00:00+00:00",
+   "created_at": "2026-11-27T05:52:38.616+00:00",
+   "hard_limit": false,
+   "place_name": "Crossroads Dining Commons",
+   "repeat_days": [],
+   "expected_size": 6,
+   "outing_groups": [],
+   "place_address": "2415 Bowditch St",
+   "estimated_cost": null,
+   "outing_members": [
+    {
+     "status": "joined",
+     "user_id": "be273d2c-37c8-c558-87ec-9969c4d9c96e",
+     "joined_at": "2026-11-27T04:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "a0db3c0c-512e-dca9-48e3-48b60a8e006a",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    }
+   ],
+   "outing_recipients": [],
+   "requires_approval": false,
+   "share_with_friends": false
+  },
+  {
+   "id": "22730f58-ce72-4f08-93af-434f35a9eded",
+   "lat": 37.8726,
+   "lng": -122.2607,
+   "what": "CS 61A midterm review",
+   "status": "active",
+   "host_id": "388869c0-9f1b-debe-702a-ddaec2f7ec6e",
+   "category": "study",
+   "is_public": true,
+   "series_id": null,
+   "starts_at": "2026-11-27T07:00:00+00:00",
+   "created_at": "2026-11-27T05:52:38.616+00:00",
+   "hard_limit": false,
+   "place_name": "Moffitt Library",
+   "repeat_days": [],
+   "expected_size": 8,
+   "outing_groups": [],
+   "place_address": "4th floor",
+   "estimated_cost": 0,
+   "outing_members": [
+    {
+     "status": "joined",
+     "user_id": "388869c0-9f1b-debe-702a-ddaec2f7ec6e",
+     "joined_at": "2026-11-27T04:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "b907f3af-93c2-ba82-724f-cd005a3bf197",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "40e16329-ce47-9492-400b-a45fa0277198",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    }
+   ],
+   "outing_recipients": [],
+   "requires_approval": false,
+   "share_with_friends": false
+  },
+  {
+   "id": "5a67e1cf-55a3-4462-b885-edcd63d9dcb9",
+   "lat": 37.8747,
+   "lng": -122.2484,
+   "what": "Fire trails sunset hike",
+   "status": "active",
+   "host_id": "a0db3c0c-512e-dca9-48e3-48b60a8e006a",
+   "category": "active",
+   "is_public": true,
+   "series_id": null,
+   "starts_at": "2026-11-28T01:00:00+00:00",
+   "created_at": "2026-11-27T05:52:38.616+00:00",
+   "hard_limit": false,
+   "place_name": "Big C Trailhead",
+   "repeat_days": [],
+   "expected_size": 8,
+   "outing_groups": [],
+   "place_address": "Centennial Dr",
+   "estimated_cost": 0,
+   "outing_members": [
+    {
+     "status": "joined",
+     "user_id": "a0db3c0c-512e-dca9-48e3-48b60a8e006a",
+     "joined_at": "2026-11-27T04:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "7e8912b6-7a0b-ccab-cc55-502667ff28b0",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "887e705e-53b7-4237-e2c1-9070cbf5d794",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    }
+   ],
+   "outing_recipients": [],
+   "requires_approval": false,
+   "share_with_friends": false
+  },
+  {
+   "id": "0f32f038-59cb-4e50-addc-7638bfb68f7e",
+   "lat": 37.88,
+   "lng": -122.2695,
+   "what": "Pizza at Cheese Board",
+   "status": "active",
+   "host_id": "fa58cf2c-893f-8c93-1f8f-3849d91fcb63",
+   "category": "food",
+   "is_public": true,
+   "series_id": null,
+   "starts_at": "2026-11-28T02:00:00+00:00",
+   "created_at": "2026-11-27T05:52:38.616+00:00",
+   "hard_limit": false,
+   "place_name": "Cheese Board Pizza",
+   "repeat_days": [],
+   "expected_size": 5,
+   "outing_groups": [],
+   "place_address": "1512 Shattuck Ave",
+   "estimated_cost": 12,
+   "outing_members": [
+    {
+     "status": "joined",
+     "user_id": "fa58cf2c-893f-8c93-1f8f-3849d91fcb63",
+     "joined_at": "2026-11-27T04:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "be273d2c-37c8-c558-87ec-9969c4d9c96e",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    }
+   ],
+   "outing_recipients": [],
+   "requires_approval": false,
+   "share_with_friends": false
+  },
+  {
+   "id": "710ff0b1-94c6-4119-8433-20e931eb1710",
+   "lat": 37.8747,
+   "lng": -122.2686,
+   "what": "Board games at Victory Point",
+   "status": "active",
+   "host_id": "40e16329-ce47-9492-400b-a45fa0277198",
+   "category": "social",
+   "is_public": true,
+   "series_id": null,
+   "starts_at": "2026-11-28T03:00:00+00:00",
+   "created_at": "2026-11-27T05:52:38.616+00:00",
+   "hard_limit": true,
+   "place_name": "Victory Point Cafe",
+   "repeat_days": [],
+   "expected_size": 6,
+   "outing_groups": [],
+   "place_address": "1797 Shattuck Ave",
+   "estimated_cost": 8,
+   "outing_members": [
+    {
+     "status": "joined",
+     "user_id": "40e16329-ce47-9492-400b-a45fa0277198",
+     "joined_at": "2026-11-27T04:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "7e8912b6-7a0b-ccab-cc55-502667ff28b0",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "a0db3c0c-512e-dca9-48e3-48b60a8e006a",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "b907f3af-93c2-ba82-724f-cd005a3bf197",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    }
+   ],
+   "outing_recipients": [],
+   "requires_approval": false,
+   "share_with_friends": false
+  },
+  {
+   "id": "3aac5926-68fd-4715-8646-b671442a4404",
+   "lat": 37.8455,
+   "lng": -122.252,
+   "what": "Late-night ramen run",
+   "status": "active",
+   "host_id": "1bbf9a70-9308-b260-dda7-0e0dc94f0d4d",
+   "category": "food",
+   "is_public": false,
+   "series_id": null,
+   "starts_at": "2026-11-28T07:00:00+00:00",
+   "created_at": "2026-11-27T05:52:38.616+00:00",
+   "hard_limit": false,
+   "place_name": "Ramen Shop",
+   "repeat_days": [],
+   "expected_size": 8,
+   "outing_groups": [
+    {
+     "group_id": "3cc1cfc0-11ea-497d-b7ed-ad08bc3f9ab6"
+    }
+   ],
+   "place_address": "5812 College Ave, Oakland",
+   "estimated_cost": 18,
+   "outing_members": [
+    {
+     "status": "joined",
+     "user_id": "1bbf9a70-9308-b260-dda7-0e0dc94f0d4d",
+     "joined_at": "2026-11-27T04:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "887e705e-53b7-4237-e2c1-9070cbf5d794",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "b907f3af-93c2-ba82-724f-cd005a3bf197",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "40e16329-ce47-9492-400b-a45fa0277198",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    }
+   ],
+   "outing_recipients": [],
+   "requires_approval": false,
+   "share_with_friends": false
+  },
+  {
+   "id": "7703964e-738b-4209-877c-737565228506",
+   "lat": 37.8659,
+   "lng": -122.2548,
+   "what": "South Bay trip to Santana Row",
+   "status": "active",
+   "host_id": "1bbf9a70-9308-b260-dda7-0e0dc94f0d4d",
+   "category": "trips",
+   "is_public": true,
+   "series_id": null,
+   "starts_at": "2026-11-28T18:00:00+00:00",
+   "created_at": "2026-11-27T05:52:38.616+00:00",
+   "hard_limit": true,
+   "place_name": "Leaving from Unit 2",
+   "repeat_days": [],
+   "expected_size": 4,
+   "outing_groups": [],
+   "place_address": "2650 Haste St",
+   "estimated_cost": 15,
+   "outing_members": [
+    {
+     "status": "joined",
+     "user_id": "1bbf9a70-9308-b260-dda7-0e0dc94f0d4d",
+     "joined_at": "2026-11-27T04:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "be273d2c-37c8-c558-87ec-9969c4d9c96e",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "fa58cf2c-893f-8c93-1f8f-3849d91fcb63",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    }
+   ],
+   "outing_recipients": [],
+   "requires_approval": false,
+   "share_with_friends": false
+  },
+  {
+   "id": "27bf1879-bca5-4499-8d3c-50611e11bbfa",
+   "lat": 37.8669,
+   "lng": -122.259,
+   "what": "Thrifting on Telegraph",
+   "status": "active",
+   "host_id": "a0db3c0c-512e-dca9-48e3-48b60a8e006a",
+   "category": "other",
+   "is_public": true,
+   "series_id": null,
+   "starts_at": "2026-11-28T23:00:00+00:00",
+   "created_at": "2026-11-27T05:52:38.616+00:00",
+   "hard_limit": false,
+   "place_name": "Mars Mercantile",
+   "repeat_days": [],
+   "expected_size": 4,
+   "outing_groups": [],
+   "place_address": "2398 Telegraph Ave",
+   "estimated_cost": null,
+   "outing_members": [
+    {
+     "status": "joined",
+     "user_id": "a0db3c0c-512e-dca9-48e3-48b60a8e006a",
+     "joined_at": "2026-11-27T04:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    }
+   ],
+   "outing_recipients": [],
+   "requires_approval": false,
+   "share_with_friends": false
+  },
+  {
+   "id": "2aa049c1-8783-439b-95c1-05e004195008",
+   "lat": 37.8733,
+   "lng": -122.259,
+   "what": "Movie night on the Glade",
+   "status": "active",
+   "host_id": "388869c0-9f1b-debe-702a-ddaec2f7ec6e",
+   "category": "events",
+   "is_public": true,
+   "series_id": null,
+   "starts_at": "2026-11-29T04:00:00+00:00",
+   "created_at": "2026-11-27T05:52:38.616+00:00",
+   "hard_limit": false,
+   "place_name": "Memorial Glade",
+   "repeat_days": [],
+   "expected_size": 15,
+   "outing_groups": [],
+   "place_address": "UC Berkeley",
+   "estimated_cost": 0,
+   "outing_members": [
+    {
+     "status": "joined",
+     "user_id": "388869c0-9f1b-debe-702a-ddaec2f7ec6e",
+     "joined_at": "2026-11-27T04:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "40e16329-ce47-9492-400b-a45fa0277198",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "b907f3af-93c2-ba82-724f-cd005a3bf197",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "a0db3c0c-512e-dca9-48e3-48b60a8e006a",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "fa58cf2c-893f-8c93-1f8f-3849d91fcb63",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    }
+   ],
+   "outing_recipients": [],
+   "requires_approval": false,
+   "share_with_friends": false
+  },
+  {
+   "id": "1db42257-154e-4f58-b676-04e899a210f8",
+   "lat": 37.8573,
+   "lng": -122.2672,
+   "what": "Berkeley Bowl produce run",
+   "status": "active",
+   "host_id": "b907f3af-93c2-ba82-724f-cd005a3bf197",
+   "category": "errands",
+   "is_public": true,
+   "series_id": null,
+   "starts_at": "2026-11-29T21:00:00+00:00",
+   "created_at": "2026-11-27T05:52:38.616+00:00",
+   "hard_limit": true,
+   "place_name": "Berkeley Bowl",
+   "repeat_days": [],
+   "expected_size": 4,
+   "outing_groups": [],
+   "place_address": "2020 Oregon St",
+   "estimated_cost": null,
+   "outing_members": [
+    {
+     "status": "joined",
+     "user_id": "b907f3af-93c2-ba82-724f-cd005a3bf197",
+     "joined_at": "2026-11-27T04:52:38.616+00:00"
+    }
+   ],
+   "outing_recipients": [],
+   "requires_approval": false,
+   "share_with_friends": false
+  },
+  {
+   "id": "36ff01e0-9e7b-4d2f-abdc-e413a14029ef",
+   "lat": 37.8726,
+   "lng": -122.2607,
+   "what": "Data 8 study session",
+   "status": "active",
+   "host_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
+   "category": "study",
+   "is_public": true,
+   "series_id": null,
+   "starts_at": "2026-11-29T22:00:00+00:00",
+   "created_at": "2026-11-27T05:52:38.616+00:00",
+   "hard_limit": true,
+   "place_name": "Moffitt Library",
+   "repeat_days": [],
+   "expected_size": 6,
+   "outing_groups": [],
+   "place_address": "4th floor",
+   "estimated_cost": 0,
+   "outing_members": [
+    {
+     "status": "joined",
+     "user_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
+     "joined_at": "2026-11-27T04:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "40e16329-ce47-9492-400b-a45fa0277198",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "887e705e-53b7-4237-e2c1-9070cbf5d794",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    }
+   ],
+   "outing_recipients": [],
+   "requires_approval": false,
+   "share_with_friends": false
+  },
+  {
+   "id": "173f571c-0ab7-4a3c-8c08-f658a6d64791",
+   "lat": 37.8686,
+   "lng": -122.2627,
+   "what": "Gym session at the RSF",
+   "status": "active",
+   "host_id": "887e705e-53b7-4237-e2c1-9070cbf5d794",
+   "category": "active",
+   "is_public": false,
+   "series_id": null,
+   "starts_at": "2026-11-30T15:00:00+00:00",
+   "created_at": "2026-11-27T05:52:38.616+00:00",
+   "hard_limit": true,
+   "place_name": "Recreational Sports Facility",
+   "repeat_days": [],
+   "expected_size": 4,
+   "outing_groups": [
+    {
+     "group_id": "3cc1cfc0-11ea-497d-b7ed-ad08bc3f9ab6"
+    }
+   ],
+   "place_address": "2301 Bancroft Way",
+   "estimated_cost": 0,
+   "outing_members": [
+    {
+     "status": "joined",
+     "user_id": "887e705e-53b7-4237-e2c1-9070cbf5d794",
+     "joined_at": "2026-11-27T04:52:38.616+00:00"
+    },
+    {
+     "status": "joined",
+     "user_id": "1bbf9a70-9308-b260-dda7-0e0dc94f0d4d",
+     "joined_at": "2026-11-27T05:52:38.616+00:00"
+    }
+   ],
+   "outing_recipients": [],
+   "requires_approval": false,
+   "share_with_friends": false
+  }
+ ],
+ "stats_jordan": {
+  "hosted": 2,
+  "joined": 1,
+  "friends": 3,
+  "friend_status": "friends",
+  "mutual_friends": 1
+ }
+}

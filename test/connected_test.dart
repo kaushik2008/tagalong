@@ -1,0 +1,280 @@
+// The app running against a server. A fake stands in for Supabase and
+// serves rows captured from the real database schema (see fake_backend.dart),
+// so this checks the loading code and how the Repo keeps its copy in step.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tagalong_app/data/repo.dart';
+import 'package:tagalong_app/data/snapshot.dart';
+import 'package:tagalong_app/models/category.dart';
+import 'package:tagalong_app/models/outing.dart';
+
+import 'fake_backend.dart';
+
+Snapshot _snapshot(Map<String, dynamic> rows) => Snapshot.fromRows(
+      me: rows['me'] as Map<String, dynamic>,
+      profiles: rows['profiles'] as List,
+      groups: rows['groups'] as List,
+      friendships: rows['friendships'] as List,
+      blocks: rows['blocks'] as List,
+      outings: rows['outings'] as List,
+    );
+
+/// A signed-in Repo on the fake server, plus the fake for inspection.
+Future<(Repo, FakeBackend)> _signedIn() async {
+  final fake = FakeBackend();
+  final repo = Repo(clock: () => fixtureNow, backend: fake);
+  addTearDown(repo.dispose);
+  fake.userSignsIn();
+  await pumpEventQueue();
+  return (repo, fake);
+}
+
+String _idOf(Repo repo, String name) =>
+    repo.people.values.firstWhere((p) => p.name == name).id;
+
+Outing _outingNamed(Repo repo, String what) =>
+    repo.outings.firstWhere((o) => o.what == what);
+
+void main() {
+  group('reading rows from Supabase', () {
+    final s = _snapshot(loadFixture());
+    String id(String name) =>
+        s.people.values.firstWhere((p) => p.name == name).id;
+    Outing outing(String what) => s.outings.firstWhere((o) => o.what == what);
+
+    test('your own profile carries the private fields', () {
+      expect(s.me.name, 'Maya Rodriguez');
+      expect(s.me.year, '2nd year');
+      expect(s.me.email, 'tagalong.demo.maya@berkeley.edu');
+      expect(s.notifyChannel, NotifyChannel.app);
+      expect(s.phoneVerified, isFalse);
+      // Other people come from the profiles view, which has no email.
+      expect(s.people[id('Jordan Lee')]!.email, isEmpty);
+    });
+
+    test('friends, requests and blocks are sorted out by direction', () {
+      expect(s.friendIds, {id('Jordan Lee'), id('Priya Shah')});
+      expect(s.incomingRequestIds, {id('Dev Patel')});
+      expect(s.sentRequestIds, {id('Elena Park')});
+      expect(s.blockedIds, {id('Liam Okafor')});
+    });
+
+    test('groups come with their members and admins', () {
+      expect(s.groups.length, 2);
+      final unit2 = s.groups.values.firstWhere((g) => g.name == 'Unit 2, Floor 4');
+      expect(unit2.inviteCode, 'K7PQ2X');
+      expect(unit2.memberCount, 7);
+      expect(unit2.adminIds, {s.me.id});
+    });
+
+    test('outings are parsed, in time order, host first', () {
+      expect(s.outings.length, 13);
+      final times = [for (final o in s.outings) o.startsAt];
+      expect(times, [...times]..sort());
+
+      final ramen = outing('Late-night ramen run');
+      expect(ramen.category, Category.food);
+      expect(ramen.isPublic, isFalse);
+      expect(ramen.groupIds.length, 1);
+      expect(ramen.memberIds.first, id('Jordan Lee'));
+      expect(ramen.goingCount, 5);
+      expect(ramen.estimatedCost, 18);
+      expect(ramen.hardLimit, isFalse);
+
+      final target = outing('Target run on Shattuck');
+      expect(target.hostId, s.me.id);
+      expect(target.estimatedCost, 0); // free
+      expect(target.spotsLeft, 2);
+      expect(outing('Dinner at Crossroads').estimatedCost, isNull);
+    });
+
+    test('the server already left out what Maya may not see', () {
+      // She blocked Liam, so his basketball outing never arrives.
+      expect(s.outings.where((o) => o.hostId == id('Liam Okafor')), isEmpty);
+    });
+  });
+
+  group('signing in', () {
+    test('waits to hear about a saved session, then shows sign-in', () async {
+      final fake = FakeBackend();
+      final repo = Repo(backend: fake);
+      addTearDown(repo.dispose);
+      expect(repo.restoring, isTrue);
+      expect(repo.isDemo, isFalse);
+      expect(repo.outings, isEmpty, reason: 'no demo data when connected');
+
+      fake.noSavedSession();
+      await pumpEventQueue();
+      expect(repo.restoring, isFalse);
+      expect(repo.signedIn, isFalse);
+    });
+
+    test('loads everything once Google sign-in completes', () async {
+      final (repo, fake) = await _signedIn();
+      expect(repo.signedIn, isTrue);
+      expect(repo.onboarded, isTrue);
+      expect(repo.me.name, 'Maya Rodriguez');
+      expect(fake.loads, 1);
+
+      // The same person again (a renewed session) doesn't reload.
+      fake.userSignsIn();
+      await pumpEventQueue();
+      expect(fake.loads, 1);
+    });
+
+    test('a refused account shows why', () async {
+      final fake = FakeBackend();
+      final repo = Repo(backend: fake);
+      addTearDown(repo.dispose);
+      fake.signInIsRefused('Only @berkeley.edu accounts can sign in.');
+      await pumpEventQueue();
+      expect(repo.signedIn, isFalse);
+      expect(repo.restoring, isFalse);
+      expect(repo.signInError, 'Only @berkeley.edu accounts can sign in.');
+    });
+
+    test('a new student goes through profile setup', () async {
+      final fake = FakeBackend();
+      (fake.rows['me'] as Map<String, dynamic>)['year'] = null;
+      final repo = Repo(clock: () => fixtureNow, backend: fake);
+      addTearDown(repo.dispose);
+      fake.userSignsIn();
+      await pumpEventQueue();
+      expect(repo.signedIn, isTrue);
+      expect(repo.onboarded, isFalse);
+
+      await repo.completeOnboarding(
+          name: 'Maya Rodriguez', year: '1st year', major: 'Data Science');
+      expect(fake.calls, contains('updateProfile Maya Rodriguez|1st year|Data Science'));
+      expect(repo.onboarded, isTrue);
+    });
+
+    test('signing out clears the session', () async {
+      final (repo, fake) = await _signedIn();
+      await repo.signOut();
+      await pumpEventQueue();
+      expect(fake.calls, contains('signOut'));
+      expect(repo.signedIn, isFalse);
+    });
+  });
+
+  group('the feed', () {
+    test('splits what the server returned into the two tabs', () async {
+      final (repo, _) = await _signedIn();
+      final explore = repo.feed();
+      final mine = repo.feed(tab: FeedTab.friendsAndGroups);
+
+      expect(explore, isNotEmpty);
+      expect(explore.every((o) => o.isPublic), isTrue);
+      expect(mine.map((o) => o.what),
+          containsAll(['Late-night ramen run', 'Gym session at the RSF']));
+      expect(mine.every((o) => !o.isPublic), isTrue);
+      expect(repo.feed(categories: {Category.trips}).map((o) => o.what),
+          ['South Bay trip to Santana Row']);
+    });
+
+    test('friends going is worked out from your own friendships', () async {
+      final (repo, _) = await _signedIn();
+      // Jordan hosts it; Priya is going. Both are Maya's friends.
+      expect(repo.friendsGoingCount(_outingNamed(repo, 'Late-night ramen run')), 2);
+    });
+  });
+
+  group('changing things', () {
+    test('joining is sent to the server, then the copy is reloaded', () async {
+      final (repo, fake) = await _signedIn();
+      final dinner = _outingNamed(repo, 'Dinner at Crossroads');
+      expect(dinner.memberIds, isNot(contains(repo.meId)));
+
+      await repo.joinOuting(dinner.id);
+
+      expect(fake.calls, contains('join_outing ${dinner.id}'));
+      expect(fake.loads, 2);
+      expect(repo.outing(dinner.id)!.memberIds, contains(repo.meId));
+
+      await repo.leaveOuting(dinner.id);
+      expect(repo.outing(dinner.id)!.memberIds, isNot(contains(repo.meId)));
+    });
+
+    test('the server\'s refusal reaches the screen as a sentence', () async {
+      final (repo, fake) = await _signedIn();
+      final dinner = _outingNamed(repo, 'Dinner at Crossroads');
+      fake.refuseNextWith = 'This outing is full.';
+      await expectLater(
+        repo.joinOuting(dinner.id),
+        throwsA(isA<RuleError>()
+            .having((e) => e.message, 'message', 'This outing is full.')),
+      );
+      expect(repo.outing(dinner.id)!.memberIds, isNot(contains(repo.meId)));
+    });
+
+    test('posting returns the new outing and asks for alerts', () async {
+      final (repo, fake) = await _signedIn();
+      final unit2 = repo.myGroups.firstWhere((g) => g.name == 'Unit 2, Floor 4');
+      final created = await repo.createOuting(OutingDraft()
+        ..what = 'Boba run on Telegraph'
+        ..category = Category.food
+        ..placeName = 'Asha Tea House'
+        ..startsAt = fixtureNow.add(const Duration(hours: 3))
+        ..isPublic = false
+        ..groupIds = {unit2.id});
+      await pumpEventQueue();
+
+      expect(created.what, 'Boba run on Telegraph');
+      expect(created.memberIds, [repo.meId]);
+      expect(repo.feed(tab: FeedTab.friendsAndGroups), contains(created));
+      expect(fake.calls, [
+        'create_outing Boba run on Telegraph',
+        'notify-outing ${created.id}',
+      ]);
+      // Shared with the 6 other members of the group.
+      expect(repo.recipientsOf(created).length, 6);
+    });
+
+    test('obvious mistakes are caught before anything is sent', () async {
+      final (repo, fake) = await _signedIn();
+      await expectLater(
+        repo.createOuting(OutingDraft()
+          ..what = 'No category'
+          ..placeName = 'Somewhere'
+          ..startsAt = fixtureNow.add(const Duration(hours: 1))),
+        throwsA(isA<RuleError>()),
+      );
+      expect(fake.calls, isEmpty);
+    });
+
+    test('accepting a friend request makes you friends', () async {
+      final (repo, _) = await _signedIn();
+      final dev = _idOf(repo, 'Dev Patel');
+      expect(repo.friendStatus(dev), FriendStatus.incoming);
+      expect(repo.friendStatus(_idOf(repo, 'Elena Park')), FriendStatus.requested);
+
+      await repo.respondFriendRequest(dev, accept: true);
+      expect(repo.friendStatus(dev), FriendStatus.friends);
+    });
+  });
+
+  group('staying live', () {
+    test('someone else joining shows up without a refresh', () async {
+      final (repo, fake) = await _signedIn();
+      final dinner = _outingNamed(repo, 'Dinner at Crossroads');
+      final before = dinner.goingCount;
+
+      fake.someoneElseJoins(dinner.id, _idOf(repo, 'Sam Kim'));
+      // Changes are gathered for a moment before reloading.
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+
+      expect(repo.outing(dinner.id)!.goingCount, before + 1);
+    });
+
+    test('profile numbers come from the server', () async {
+      final (repo, _) = await _signedIn();
+      final jordan = _idOf(repo, 'Jordan Lee');
+      // Locally only your own friendships are known.
+      expect(repo.friendCount(jordan), 1);
+      await repo.loadStats(jordan);
+      expect(repo.friendCount(jordan), 3);
+      expect(repo.hostedCount(jordan), 2);
+      expect(repo.mutualFriendCount(jordan), 1);
+    });
+  });
+}

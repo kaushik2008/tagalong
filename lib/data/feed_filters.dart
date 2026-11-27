@@ -1,0 +1,47 @@
+import 'package:flutter/widgets.dart';
+
+import '../models/category.dart';
+
+/// The filter chips. Shared by the feed and the map so both show the same
+/// outings.
+class FeedFilters extends ChangeNotifier {
+  FeedTab tab = FeedTab.explore;
+  TimeFilter? time;
+  final Set<Category> categories = {};
+  bool friendsGoing = false;
+  FeedSort sort = FeedSort.soonest;
+
+  void setTab(FeedTab value) {
+    tab = value;
+    notifyListeners();
+  }
+
+  /// Tapping the selected time chip again clears it.
+  void toggleTime(TimeFilter value) {
+    time = time == value ? null : value;
+    notifyListeners();
+  }
+
+  void toggleCategory(Category value) {
+    categories.contains(value) ? categories.remove(value) : categories.add(value);
+    notifyListeners();
+  }
+
+  void toggleFriendsGoing() {
+    friendsGoing = !friendsGoing;
+    notifyListeners();
+  }
+
+  void toggleSort() {
+    sort = sort == FeedSort.soonest ? FeedSort.nearest : FeedSort.soonest;
+    notifyListeners();
+  }
+}
+
+class FiltersScope extends InheritedNotifier<FeedFilters> {
+  const FiltersScope({super.key, required FeedFilters filters, required super.child})
+      : super(notifier: filters);
+
+  static FeedFilters of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FiltersScope>()!.notifier!;
+}

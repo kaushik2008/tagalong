@@ -1,0 +1,7 @@
+# Supabase CLI settings for TagAlong.
+project_id = "tagalong"
+
+# Twilio calls this webhook, so there is no signed-in user. The function
+# checks Twilio's request signature instead.
+[functions.twilio-inbound]
+verify_jwt = false

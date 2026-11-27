@@ -1,0 +1,81 @@
+import 'package:flutter_web_plugins/url_strategy.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'config.dart';
+import 'data/feed_filters.dart';
+import 'data/repo.dart';
+import 'data/repo_scope.dart';
+import 'data/supabase_backend.dart';
+import 'router.dart';
+import 'theme.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Web URLs look like /outings/o12 instead of /#/outings/o12.
+  usePathUrlStrategy();
+
+  final Repo repo;
+  if (AppConfig.hasBackend) {
+    // Connected: sign in with Google, data lives in Supabase.
+    final backend = await SupabaseBackend.connect(
+      url: AppConfig.supabaseUrl,
+      publicKey: AppConfig.supabaseKey,
+    );
+    repo = Repo(backend: backend);
+  } else {
+    // Demo: no env.json, so everything is built-in data kept in memory.
+    repo = Repo();
+    if (AppConfig.startSignedIn) repo.signInAsDemoUser();
+  }
+  runApp(TagAlongApp(repo: repo));
+}
+
+class TagAlongApp extends StatefulWidget {
+  const TagAlongApp({super.key, required this.repo});
+
+  final Repo repo;
+
+  @override
+  State<TagAlongApp> createState() => _TagAlongAppState();
+}
+
+class _TagAlongAppState extends State<TagAlongApp> {
+  late final GoRouter _router = createRouter(widget.repo);
+  final _filters = FeedFilters();
+
+  @override
+  void dispose() {
+    _router.dispose();
+    _filters.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepoScope(
+      repo: widget.repo,
+      child: FiltersScope(
+        filters: _filters,
+        child: MaterialApp.router(
+          title: 'TagAlong',
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(),
+          routerConfig: _router,
+          // Phone width first. On laptops the same screens sit in a centered
+          // column up to 600 px wide.
+          builder: (context, child) => ColoredBox(
+            color: AppColors.page,
+            child: Center(
+              child: ConstrainedBox(
+                constraints:
+                    const BoxConstraints(maxWidth: AppConfig.maxContentWidth),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

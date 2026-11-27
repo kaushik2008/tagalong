@@ -1,0 +1,200 @@
+// The rules as demo mode applies them (no server). The database applies the
+// same rules for real; those are tested in supabase/tests/rules_test.sql.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tagalong_app/data/repo.dart';
+import 'package:tagalong_app/data/seed.dart';
+import 'package:tagalong_app/models/category.dart';
+import 'package:tagalong_app/models/outing.dart';
+
+/// A Wednesday at noon, so "tonight", "tomorrow" and "this weekend" are all
+/// still ahead.
+final _noon = DateTime(2026, 11, 18, 12);
+
+Repo _repo() => Repo(clock: () => _noon)..signInAsDemoUser();
+
+OutingDraft _draft({DateTime? at}) => OutingDraft()
+  ..what = 'Test outing'
+  ..category = Category.food
+  ..placeName = 'Sproul Plaza'
+  ..startsAt = at ?? _noon.add(const Duration(hours: 3));
+
+final _refused = throwsA(isA<RuleError>());
+
+void main() {
+  group('sign-in', () {
+    test('only @berkeley.edu accounts get in', () {
+      final repo = Repo(clock: () => _noon);
+      expect(() => repo.signIn('someone@gmail.com'), _refused);
+      expect(repo.signedIn, isFalse);
+
+      repo.signIn('new.student@berkeley.edu');
+      expect(repo.signedIn, isTrue);
+      expect(repo.me.name, 'New Student');
+      expect(repo.onboarded, isFalse);
+    });
+  });
+
+  group('visibility', () {
+    test('friends-only outings are hidden from non-friends', () async {
+      final repo = _repo();
+      final outing = await repo.createOuting(_draft()
+        ..isPublic = false
+        ..shareWithFriends = true);
+
+      repo.signIn('jordan@berkeley.edu'); // a friend
+      expect(repo.canSee(outing), isTrue);
+
+      repo.signIn('maya@berkeley.edu'); // not a friend
+      expect(repo.canSee(outing), isFalse);
+      expect(repo.feed(tab: FeedTab.friendsAndGroups), isNot(contains(outing)));
+    });
+
+    test('specific-friend outings reach only those friends', () async {
+      final repo = _repo();
+      final outing = await repo.createOuting(_draft()
+        ..isPublic = false
+        ..specificFriendIds = {'jordan'});
+
+      repo.signIn('jordan@berkeley.edu');
+      expect(repo.canSee(outing), isTrue);
+
+      repo.signIn('priya@berkeley.edu'); // also a friend, but not picked
+      expect(repo.canSee(outing), isFalse);
+    });
+
+    test('group outings are visible to members only', () async {
+      final repo = _repo();
+      final outing = await repo.createOuting(_draft()
+        ..isPublic = false
+        ..groupIds = {'cs61a'});
+
+      repo.signIn('dev@berkeley.edu'); // in CS 61A study crew
+      expect(repo.canSee(outing), isTrue);
+
+      repo.signIn('maya@berkeley.edu'); // not in it
+      expect(repo.canSee(outing), isFalse);
+    });
+
+    test('recipients are counted once and never include the host', () async {
+      final repo = _repo();
+      final outing = await repo.createOuting(_draft()
+        ..isPublic = false
+        ..shareWithFriends = true
+        ..groupIds = {'unit2'});
+      final recipients = repo.recipientsOf(outing);
+
+      expect(recipients, isNot(contains(demoUserId)));
+      // 6 friends + 8 other group members, with Jordan, Priya and Zoe in both.
+      expect(recipients.length, 11);
+    });
+  });
+
+  group('joining', () {
+    test('a hard limit blocks joins once the outing is full', () async {
+      final repo = _repo();
+      final outing = await repo.createOuting(_draft()
+        ..expectedSize = 2
+        ..hardLimit = true);
+
+      repo.signIn('jordan@berkeley.edu');
+      await repo.joinOuting(outing.id);
+      expect(outing.spotsLeft, 0);
+
+      repo.signIn('maya@berkeley.edu');
+      await expectLater(repo.joinOuting(outing.id), _refused);
+      expect(outing.memberIds, [demoUserId, 'jordan']);
+    });
+
+    test('the host is first in the list and cannot leave', () async {
+      final repo = _repo();
+      final outing = await repo.createOuting(_draft());
+      expect(outing.memberIds.first, demoUserId);
+      await expectLater(repo.leaveOuting(outing.id), _refused);
+    });
+  });
+
+  group('repeating outings', () {
+    test('create one outing per matching date for 4 weeks', () async {
+      final repo = _repo();
+      final first = await repo.createOuting(_draft()..repeatDays = {1, 3, 5});
+      final series =
+          repo.outings.where((o) => o.seriesId == first.seriesId).toList();
+
+      expect(series.length, 12); // Mon, Wed, Fri x 4 weeks
+      expect(series.every((o) => {1, 3, 5}.contains(o.startsAt.weekday)), isTrue);
+
+      // Joining one date doesn't sign you up for the rest.
+      repo.signIn('jordan@berkeley.edu');
+      await repo.joinOuting(series[0].id);
+      expect(series[1].memberIds, isNot(contains('jordan')));
+    });
+
+    test('cancelling the series removes every upcoming date', () async {
+      final repo = _repo();
+      final first = await repo.createOuting(_draft()..repeatDays = {2});
+      await repo.cancelOuting(first.id, wholeSeries: true);
+      expect(
+        repo.outings.where((o) => o.seriesId == first.seriesId && !o.cancelled),
+        isEmpty,
+      );
+    });
+  });
+
+  group('feed', () {
+    test('outings must be in the future when posted', () async {
+      final repo = _repo();
+      await expectLater(
+        repo.createOuting(
+            _draft(at: _noon.subtract(const Duration(minutes: 1)))),
+        _refused,
+      );
+    });
+
+    test('filters combine: Tonight + Food', () {
+      final repo = _repo();
+      final result = repo.feed(
+        time: TimeFilter.tonight,
+        categories: {Category.food},
+      );
+      expect(result, isNotEmpty);
+      for (final o in result) {
+        expect(o.category, Category.food);
+        expect(o.startsAt.day, _noon.day);
+        expect(o.startsAt.hour, greaterThanOrEqualTo(17));
+      }
+    });
+
+    test('outings drop out 2 hours after they start', () async {
+      var now = _noon;
+      final repo = Repo(clock: () => now)..signInAsDemoUser();
+      final outing = await repo
+          .createOuting(_draft(at: _noon.add(const Duration(hours: 1))));
+
+      now = _noon.add(const Duration(hours: 2, minutes: 59));
+      expect(repo.feed(), contains(outing));
+      now = _noon.add(const Duration(hours: 3, minutes: 1));
+      expect(repo.feed(), isNot(contains(outing)));
+    });
+  });
+
+  group('groups', () {
+    test('join by code, and only admins can reset it', () async {
+      final repo = _repo();
+      final group = await repo.joinGroup('show26');
+      expect(group.name, 'Showcase');
+      expect(group.hasMember(demoUserId), isTrue);
+      await expectLater(repo.resetInviteCode(group.id), _refused);
+      await expectLater(repo.joinGroup('NOPE00'), _refused);
+    });
+  });
+
+  group('friends', () {
+    test('blocking removes the friendship and hides their outings', () async {
+      final repo = _repo();
+      expect(repo.friendStatus('jordan'), FriendStatus.friends);
+      await repo.blockUser('jordan');
+      expect(repo.friendStatus('jordan'), FriendStatus.none);
+      expect(repo.feed().where((o) => o.hostId == 'jordan'), isEmpty);
+    });
+  });
+}

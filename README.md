@@ -1,0 +1,113 @@
+# TagAlong
+
+A Berkeley-only board where students post outings and other students join
+them. One Flutter codebase for the web, Android and iPhone, with a Supabase
+backend, built from the PRD and the "TagAlong — Final Project Design" Figma
+file.
+
+## Run it
+
+Open this folder (`tagalong_app`) in VS Code, install the recommended Flutter
+extension when prompted, pick a device in the bottom-right corner (Chrome or an
+Android emulator) and press **F5**. Saving a file hot-reloads the running app.
+
+The app runs in one of two modes, chosen by the launch configuration:
+
+| Configuration | Mode | What it does |
+| --- | --- | --- |
+| TagAlong | Connected | Reads `env.json`, signs in with Google, data lives in Supabase |
+| TagAlong in Chrome | Connected | Same, always in Chrome |
+| TagAlong demo (no server) | Demo | Built-in data in memory, nothing saved |
+| TagAlong demo (no server, skip sign-in) | Demo | Same, starting on the feed |
+
+From a terminal:
+
+```
+flutter run -d chrome --web-port=3000 --dart-define-from-file=env.json
+flutter run -d chrome --dart-define=START_SIGNED_IN=true
+flutter analyze
+flutter test
+```
+
+**Connected mode** needs `env.json` (your Supabase URL and public key; it is
+in `.gitignore`) and Google sign-in turned on in Supabase. On the web it runs
+on port 3000, because Google sign-in only returns to addresses listed in
+Supabase. `supabase/README.md` has the setup steps.
+
+**Demo mode** needs nothing. At its sign-in screen, `kaushik@berkeley.edu` is
+a demo student with friends, groups and outings already set up; any other
+`@berkeley.edu` address goes through profile setup. The invite code `SHOW26`
+joins a group the demo student isn't in yet.
+
+## Where things are
+
+| To change… | Edit |
+| --- | --- |
+| A color or text style (matches the Figma variables) | `lib/theme.dart` |
+| A screen | `lib/screens/` — one file per Figma frame |
+| A reusable piece (outing card, chip, button, avatar, list row, bottom nav) | `lib/widgets/` |
+| The post/edit form fields | `lib/widgets/outing_form.dart` |
+| Routes and which screens show the bottom nav | `lib/router.dart` |
+| What the app holds and how it stays in step with the server | `lib/data/repo.dart` |
+| A call to Supabase | `lib/data/supabase_backend.dart` — every one is in this file |
+| How rows from Supabase become outings, groups and people | `lib/data/snapshot.dart` |
+| A rule (who can see an outing, hard limits, invite codes) | `supabase/migrations/` (and `repo.dart` for demo mode) |
+| The demo people, groups and outings | `lib/data/seed.dart` (demo mode), `supabase/seed.sql` (database) |
+| Places the "Where" field suggests | `lib/data/places.dart` |
+| An icon | `assets/icons/` (SVGs exported from Figma) and `lib/widgets/app_icon.dart` |
+| Categories, notification channels, feed filters | `lib/models/category.dart` |
+
+## How the app and the server fit together
+
+Screens never talk to Supabase. They read from the `Repo`
+(`RepoScope.of(context)`), which holds a copy of everything the signed-in
+student may see and rebuilds the screens when it changes.
+
+- **Loading:** after sign-in the Repo loads that copy in one go. The
+  database's security rules decide what is in it, so a private outing is never
+  sent to someone who shouldn't see it.
+- **Changing:** every change (post, join, add friend…) calls a database
+  function, which checks the rules. Then the Repo reloads. A refusal comes
+  back as a sentence and is shown as is ("This outing is full.").
+- **Staying live:** Supabase Realtime tells the Repo when an outing or
+  attendee list changes, and it reloads. As a safety net it also reloads every
+  20 seconds.
+
+## What works, and what doesn't yet
+
+Connected to Supabase: sign-in, profiles, the feed and map, posting, editing,
+cancelling, joining, groups, friends, blocking, reports and the notification
+preference.
+
+Not there yet:
+
+- **Feed filters run in the app,** over what the database returned, not in the
+  `feed_outings` database function (which exists and is tested). The PRD asks
+  for one database query; switching over is a contained change in
+  `repo.dart`.
+- **Alerts:** posting calls the `notify-outing` function, which does nothing
+  until it is deployed and Twilio or Firebase secrets are set. Free-mode
+  texting from the host's phone is not built in the app.
+- **Phone confirmation** needs the `verify-phone` function deployed with
+  Twilio Verify.
+- **Place search** still suggests from the built-in list in
+  `lib/data/places.dart`; the `places-search` function isn't called yet.
+- **Device location:** distances are measured from Sproul Plaza
+  (`lib/services/location.dart`).
+- **Sign-in on phones** opens Google in the browser and returns through
+  `edu.berkeley.tagalong://login-callback`. This is set up but has not been
+  run on a phone. The native Google account picker from the PRD is not built.
+- **Not built in the app:** an in-app notification inbox, "approve requests"
+  mode for hosts (the backend supports both), and chat (a stretch goal).
+
+## Deploy the web build
+
+```
+flutter build web --release --dart-define-from-file=env.json --dart-define=APP_URL=https://your-app.vercel.app
+```
+
+Deploy the `build/web` folder to Vercel, and add the Vercel address to the
+redirect URLs in Supabase so Google sign-in can return to it.
+`web/vercel.json` is copied into the build and sends every path to
+`index.html`, so links like `/join/K7PQ2X` open correctly. To try the built
+site locally first: `python tool/serve_web.py` (port 8123).

@@ -1,0 +1,279 @@
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../config.dart';
+import '../data/repo.dart';
+import '../data/repo_scope.dart';
+import '../models/category.dart';
+import '../theme.dart';
+import '../util/format.dart';
+import '../widgets/app_icon.dart';
+import '../widgets/avatar.dart';
+import '../widgets/buttons.dart';
+import '../widgets/list_row.dart';
+import '../widgets/outing_map.dart';
+import '../widgets/page.dart';
+import '../widgets/pick_chip.dart';
+import '../widgets/sheets.dart';
+
+/// Where a person's row leads: your own profile tab, or theirs.
+String profilePath(Repo repo, String personId) =>
+    personId == repo.meId ? '/me' : '/people/$personId';
+
+/// The word at the end of a person's row.
+String friendWord(Repo repo, String personId) =>
+    switch (repo.friendStatus(personId)) {
+      FriendStatus.self => 'You',
+      FriendStatus.friends => 'Friend',
+      FriendStatus.requested => 'Requested',
+      FriendStatus.incoming => 'Wants to add you',
+      FriendStatus.none => 'View',
+    };
+
+/// 04 Outing detail  ·  /outings/:id
+class OutingDetailScreen extends StatefulWidget {
+  const OutingDetailScreen({super.key, required this.outingId});
+
+  final String outingId;
+
+  @override
+  State<OutingDetailScreen> createState() => _OutingDetailScreenState();
+}
+
+class _OutingDetailScreenState extends State<OutingDetailScreen> {
+  String? _statsLoadedFor;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // "12 outings hosted" is the host's real total, which only the server
+    // knows. Ask once per host.
+    final repo = RepoScope.read(context);
+    final hostId = repo.outing(widget.outingId)?.hostId;
+    if (hostId != null && hostId != _statsLoadedFor) {
+      _statsLoadedFor = hostId;
+      repo.loadStats(hostId);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = RepoScope.of(context);
+    final outingId = widget.outingId;
+    final o = repo.outing(outingId);
+
+    // Missing, or not shared with this student.
+    if (o == null || !repo.canSee(o)) {
+      return const AppPage(children: [
+        TopBar(title: 'Outing'),
+        EmptyNote('This outing isn\'t available. It may have been removed, '
+            'or it isn\'t shared with you.'),
+      ]);
+    }
+
+    final host = repo.person(o.hostId);
+    final isHost = o.hostId == repo.meId;
+    final joined = o.memberIds.contains(repo.meId);
+    final friendsGoing = repo.friendsGoingCount(o);
+    final cost = costLong(o.estimatedCost);
+    final spots = o.hardLimit
+        ? (o.isFull ? 'Full' : '${plural(o.spotsLeft, 'spot')} left')
+        : 'No limit';
+
+    void share() {
+      Clipboard.setData(
+          ClipboardData(text: '${AppConfig.linkBase}/outings/${o.id}'));
+      toast(context, 'Link copied.');
+    }
+
+    void showAttendees() => showListSheet(
+          context,
+          title: 'Who\'s going',
+          builder: (sheetContext) {
+            // Looked up again on every rebuild, so the list stays live while
+            // the sheet is open.
+            final live = RepoScope.of(sheetContext);
+            final now = live.outing(outingId) ?? o;
+            return [
+              for (final id in now.memberIds)
+                ListRow(
+                  initials: live.person(id).initials,
+                  title: live.person(id).name,
+                  subtitle: id == now.hostId ? 'Host' : live.personSubtitle(id),
+                  trailing: friendWord(live, id),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    context.push(profilePath(live, id));
+                  },
+                ),
+            ];
+          },
+        );
+
+    final Widget action;
+    if (o.cancelled) {
+      action = const AppButton.secondary('Cancelled');
+    } else if (isHost) {
+      action = AppButton.primary(
+        'Edit outing',
+        onPressed: () => context.push('/outings/${o.id}/edit'),
+      );
+    } else if (joined) {
+      action = AppButton.secondary(
+        'Leave outing',
+        onPressed: () => tryRule(context, () => repo.leaveOuting(o.id)),
+      );
+    } else {
+      action = AppButton.primary(
+        o.isFull ? 'Full' : 'Join outing',
+        onPressed: o.isFull
+            ? null
+            : () async {
+                final ok = await tryRule(context, () => repo.joinOuting(o.id));
+                if (ok && context.mounted) toast(context, 'You\'re going.');
+              },
+      );
+    }
+
+    return AppPage(
+      gap: 14,
+      bottomBar: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.border)),
+        ),
+        padding: EdgeInsets.fromLTRB(
+            20, 14, 20, 28 + MediaQuery.paddingOf(context).bottom * 0.5),
+        child: Row(
+          children: [
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(spots,
+                    style: AppText.section.copyWith(color: AppColors.navy)),
+                const SizedBox(height: 2),
+                if (isHost)
+                  Text('You\'re hosting', style: AppText.caption)
+                else
+                  TextAction(
+                    'Report',
+                    style: AppText.caption,
+                    onPressed: () => showReportSheet(context, outingId: o.id),
+                  ),
+              ],
+            ),
+            const SizedBox(width: 16),
+            Expanded(child: action),
+          ],
+        ),
+      ),
+      children: [
+        TopBar(
+          title: 'Outing',
+          action: TextAction('Share', onPressed: share),
+        ),
+        MapPreview(lat: o.lat, lng: o.lng),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CategoryTag(o.category.label),
+            const SizedBox(height: 8),
+            Text(o.what, style: AppText.h1),
+          ],
+        ),
+        Column(
+          children: [
+            _Detail(AppIcons.clock, whenLabel(o.startsAt, repo.now)),
+            _Detail(AppIcons.pin18, o.place),
+            if (cost != null) _Detail(AppIcons.dollar, cost),
+            if (o.isRepeating)
+              _Detail(AppIcons.repeat, 'Repeats ${repeatList(o.repeatDays)}',
+                  iconColor: AppColors.iconMuted),
+            _Detail(
+              AppIcons.users18,
+              'Visible to ${repo.visibilityLabel(o)}',
+              last: true,
+            ),
+          ],
+        ),
+        ListRow(
+          initials: host.initials,
+          title: 'Hosted by ${host.shortName}',
+          subtitle: [
+            '${plural(repo.hostedCount(host.id), 'outing')} hosted',
+            if (host.year.isNotEmpty) host.year,
+          ].join(' · '),
+          trailing: friendWord(repo, host.id),
+          onTap: () => context.push(profilePath(repo, host.id)),
+        ),
+        InkWell(
+          onTap: showAttendees,
+          borderRadius: BorderRadius.circular(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                o.hardLimit
+                    ? 'Who\'s going · ${o.goingCount} of ${o.expectedSize}'
+                    : 'Who\'s going · ${o.goingCount}',
+                style: AppText.section,
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  AvatarStack(
+                    [
+                      for (final id in o.memberIds.take(6))
+                        repo.person(id).initials,
+                    ],
+                    size: 40,
+                    overlap: 10,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      friendsGoing > 0
+                          ? '${plural(friendsGoing, 'friend')} going'
+                          : 'See everyone',
+                      style: AppText.small,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One icon + text line (time, place, cost, who can see it).
+class _Detail extends StatelessWidget {
+  const _Detail(this.icon, this.text, {this.iconColor, this.last = false});
+
+  final AppIconData icon;
+  final String text;
+  final Color? iconColor;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : 10),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 18,
+            height: 18,
+            child: Center(child: AppIcon(icon, color: iconColor)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: AppText.body)),
+        ],
+      ),
+    );
+  }
+}

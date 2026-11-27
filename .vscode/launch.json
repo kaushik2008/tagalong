@@ -1,0 +1,40 @@
+{
+  // Press F5 in VS Code to run one of these. Pick the device (Chrome, an
+  // Android emulator, a phone) in the bottom-right corner of the window.
+  //
+  // The first two read env.json and talk to your Supabase project. On the web
+  // they always use port 3000, because Google sign-in only returns to
+  // addresses listed in Supabase (Authentication > URL Configuration).
+  // The "demo" ones use built-in data and need no server or sign-in.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "TagAlong",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "toolArgs": ["--dart-define-from-file=env.json", "--web-port=3000"]
+    },
+    {
+      "name": "TagAlong in Chrome",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "deviceId": "chrome",
+      "toolArgs": ["--dart-define-from-file=env.json", "--web-port=3000"]
+    },
+    {
+      "name": "TagAlong demo (no server)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart"
+    },
+    {
+      "name": "TagAlong demo (no server, skip sign-in)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "toolArgs": ["--dart-define=START_SIGNED_IN=true"]
+    }
+  ]
+}

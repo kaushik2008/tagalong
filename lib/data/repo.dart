@@ -1,0 +1,1003 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart' hide Category;
+
+import '../models/category.dart';
+import '../models/group.dart';
+import '../models/outing.dart';
+import '../models/person.dart';
+import '../services/location.dart';
+import '../util/format.dart';
+import 'backend.dart';
+import 'rule_error.dart';
+import 'seed.dart';
+import 'snapshot.dart';
+
+export 'rule_error.dart';
+
+/// All of the app's data, in one place. Screens read it with
+/// `RepoScope.of(context)` and rebuild whenever it changes.
+///
+/// It runs in one of two modes:
+///
+/// * **Connected** (a [Backend] was given): data is a copy of what the
+///   signed-in student may see on the server. Every change is sent to the
+///   server, which checks the rules, and then the copy is reloaded. It also
+///   reloads when the server reports a change and every 20 seconds.
+/// * **Demo** (no backend): everything lives in memory, starting from
+///   seed.dart, and the rules are checked here. Nothing is saved.
+///
+/// Reading is instant in both modes. Anything that changes data returns a
+/// Future and throws a [RuleError] with a sentence to show if it's refused.
+/// Each method is named after the database function it calls.
+class Repo extends ChangeNotifier {
+  Repo({
+    DateTime Function()? clock,
+    Random? random,
+    bool seed = true,
+    Backend? backend,
+  })  : _clock = clock ?? DateTime.now,
+        _random = random ?? Random(),
+        _backend = backend {
+    if (backend != null) {
+      restoring = true;
+      _userSub = backend.userChanges.listen(_onUser, onError: _onSignInError);
+      _remoteSub = backend.remoteChanges.listen((_) => _refreshSoon());
+    } else if (seed) {
+      seedDemoData(this);
+    }
+  }
+
+  final DateTime Function() _clock;
+  final Random _random;
+  final Backend? _backend;
+  DateTime get now => _clock();
+
+  /// True when there is no server: demo data, nothing saved.
+  bool get isDemo => _backend == null;
+
+  final location = LocationService();
+
+  // ---- Tables -------------------------------------------------------------
+
+  final Map<String, Person> people = {};
+  final Map<String, Group> groups = {};
+  final List<Outing> outings = [];
+  final Map<String, Set<String>> _friends = {};
+
+  /// Pending friend requests as (from, to).
+  final Set<(String, String)> _requests = {};
+  final Set<String> blockedIds = {};
+  final List<String> reports = [];
+
+  /// Profile numbers counted by the server, by person. Connected mode only.
+  final Map<String, ProfileStats> _stats = {};
+  int _nextId = 1;
+
+  String newId(String prefix) => '$prefix${_nextId++}';
+
+  // ---- Session (F1, F11) --------------------------------------------------
+
+  /// Fires when sign-in or onboarding state changes. The router listens.
+  final session = ValueNotifier<int>(0);
+
+  // _meId is kept after sign-out so screens that are still closing can
+  // finish drawing; _signedIn is what says whether anyone is signed in.
+  String? _meId;
+  bool _signedIn = false;
+  final Set<String> _onboardedIds = {};
+  NotifyChannel notifyChannel = NotifyChannel.app;
+  String? phone;
+  bool phoneVerified = false;
+
+  /// Connected mode: waiting to hear whether a saved session exists.
+  bool restoring = false;
+
+  /// Connected mode: signed in with Google, loading the first copy of data.
+  bool loading = false;
+
+  /// Why the last sign-in attempt failed, for the sign-in screen.
+  String? signInError;
+
+  /// Where to go after sign-in (an invite link opened while signed out).
+  String? pendingLocation;
+
+  /// "Who sees it" defaults to the host's last choice.
+  OutingDraft lastVisibility = OutingDraft();
+
+  bool get signedIn => _signedIn;
+  bool get onboarded =>
+      signedIn &&
+      (isDemo ? _onboardedIds.contains(_meId) : me.year.isNotEmpty);
+  Person get me => person(_meId!);
+  String get meId => _meId!;
+
+  /// Demo mode's stand-in for Google sign-in. Only @berkeley.edu gets in.
+  void signIn(String email) {
+    assert(isDemo, 'Connected mode signs in with signInWithGoogle()');
+    final address = email.trim().toLowerCase();
+    if (!RegExp(r'^[a-z0-9._%+-]+@berkeley\.edu$').hasMatch(address)) {
+      throw RuleError('Only @berkeley.edu accounts can sign in.');
+    }
+    final existing = people.values.where((p) => p.email == address);
+    if (existing.isNotEmpty) {
+      _meId = existing.first.id;
+    } else {
+      final handle = address.split('@').first;
+      final name = handle
+          .split(RegExp(r'[._]'))
+          .where((part) => part.isNotEmpty)
+          .map((part) => part[0].toUpperCase() + part.substring(1))
+          .join(' ');
+      final person = Person(id: newId('u'), name: name, email: address);
+      people[person.id] = person;
+      _meId = person.id;
+    }
+    _signedIn = true;
+    _changed(sessionChanged: true);
+  }
+
+  /// Demo mode: signs straight in as the demo student, skipping onboarding.
+  void signInAsDemoUser() {
+    assert(isDemo);
+    _meId = demoUserId;
+    _signedIn = true;
+    _onboardedIds.add(demoUserId);
+    _changed(sessionChanged: true);
+  }
+
+  /// Opens Google sign-in. The page (or app) comes back signed in, and
+  /// [_onUser] takes it from there. Non-Berkeley accounts are refused by the
+  /// database and come back as [signInError].
+  Future<void> signInWithGoogle() async {
+    signInError = null;
+    notifyListeners();
+    await _backend!.signInWithGoogle(returnTo: pendingLocation);
+  }
+
+  Future<void> signOut() async {
+    final b = _backend;
+    if (b != null) {
+      await b.signOut(); // _onUser(null) follows
+      return;
+    }
+    _signedIn = false;
+    notifyChannel = NotifyChannel.app;
+    phone = null;
+    phoneVerified = false;
+    _changed(sessionChanged: true);
+  }
+
+  Future<void> completeOnboarding({
+    required String name,
+    required String year,
+    required String major,
+  }) async {
+    await updateProfile(name: name, year: year, major: major);
+    _onboardedIds.add(meId);
+    _changed(sessionChanged: true);
+  }
+
+  /// profiles update. Row-level security limits it to your own row.
+  Future<void> updateProfile({
+    required String name,
+    required String year,
+    required String major,
+  }) async {
+    if (name.trim().isEmpty) throw RuleError('Add your name.');
+    if (!isDemo) {
+      await _send((b) => b.updateProfile(name: name, year: year, major: major));
+      return;
+    }
+    me
+      ..name = name.trim()
+      ..year = year
+      ..major = major.trim();
+    _changed();
+  }
+
+  /// verify-phone, step 1: texts a one-time code to the number.
+  Future<void> startPhoneCheck(String number) async {
+    if (number.replaceAll(RegExp(r'\D'), '').length < 10) {
+      throw RuleError('Enter a 10-digit phone number.');
+    }
+    await _backend?.startPhoneCheck(number);
+  }
+
+  /// verify-phone, step 2: confirms the code and saves the number.
+  /// In demo mode nothing is texted, so any 6-digit code passes.
+  Future<void> verifyPhone(String number, String code) async {
+    final digits = number.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 10) throw RuleError('Enter a 10-digit phone number.');
+    if (!RegExp(r'^\d{6}$').hasMatch(code.trim())) {
+      throw RuleError('Enter the 6-digit code.');
+    }
+    if (!isDemo) {
+      await _send((b) => b.confirmPhone(number, code));
+      return;
+    }
+    phone = digits;
+    phoneVerified = true;
+    _changed();
+  }
+
+  Future<void> removePhone() async {
+    if (!isDemo) {
+      await _send((b) => b.removePhone());
+      return;
+    }
+    phone = null;
+    phoneVerified = false;
+    notifyChannel = NotifyChannel.app;
+    _changed();
+  }
+
+  /// set_notify_channel. Text and call need a confirmed phone number.
+  Future<void> setNotifyChannel(NotifyChannel channel) async {
+    if (channel != NotifyChannel.app && !phoneVerified) {
+      throw RuleError('Confirm a phone number first.');
+    }
+    if (!isDemo) {
+      await _send((b) => b.setNotifyChannel(channel));
+      return;
+    }
+    notifyChannel = channel;
+    _changed();
+  }
+
+  // ---- Staying in step with the server (connected mode) -------------------
+
+  StreamSubscription<String?>? _userSub;
+  StreamSubscription<void>? _remoteSub;
+  Timer? _poll;
+  Timer? _debounce;
+  Future<void>? _refreshing;
+  bool _refreshAgain = false;
+  String? _loadingUserId;
+
+  /// Someone signed in or out (or a saved session was found at startup).
+  Future<void> _onUser(String? userId) async {
+    restoring = false;
+    if (userId == null) {
+      _poll?.cancel();
+      _debounce?.cancel();
+      _stats.clear();
+      final wasSignedIn = _signedIn;
+      _signedIn = false;
+      loading = false;
+      _loadingUserId = null;
+      _changed(sessionChanged: wasSignedIn);
+      return;
+    }
+    // The same person again: just their session being renewed.
+    if (userId == _loadingUserId || (_signedIn && userId == _meId)) return;
+
+    _loadingUserId = userId;
+    loading = true;
+    signInError = null;
+    notifyListeners();
+    try {
+      _apply(await _backend!.load());
+      _signedIn = true;
+      // Safety net under Realtime: also reload every 20 seconds.
+      _poll?.cancel();
+      _poll = Timer.periodic(
+          const Duration(seconds: 20), (_) => _refreshQuietly());
+    } on RuleError catch (e) {
+      signInError = e.message;
+    } finally {
+      loading = false;
+      _loadingUserId = null;
+      _changed(sessionChanged: true);
+    }
+  }
+
+  void _onSignInError(Object error) {
+    restoring = false;
+    loading = false;
+    signInError =
+        error is RuleError ? error.message : 'Sign-in didn\'t work. Try again.';
+    notifyListeners();
+  }
+
+  /// Replaces the local copy with what the server just returned.
+  void _apply(Snapshot s) {
+    _meId = s.me.id;
+    people
+      ..clear()
+      ..addAll(s.people);
+    groups
+      ..clear()
+      ..addAll(s.groups);
+    outings
+      ..clear()
+      ..addAll(s.outings);
+    _friends.clear();
+    for (final id in s.friendIds) {
+      addFriendship(s.me.id, id);
+    }
+    _requests
+      ..clear()
+      ..addAll([
+        for (final id in s.incomingRequestIds) (id, s.me.id),
+        for (final id in s.sentRequestIds) (s.me.id, id),
+      ]);
+    blockedIds
+      ..clear()
+      ..addAll(s.blockedIds);
+    notifyChannel = s.notifyChannel;
+    phone = s.phone;
+    phoneVerified = s.phoneVerified;
+
+    // "3 mutual friends" under each request needs the server's count.
+    for (final id in {...s.incomingRequestIds, ...s.sentRequestIds}) {
+      if (!_stats.containsKey(id)) unawaited(loadStats(id));
+    }
+  }
+
+  /// Reloads everything from the server. Overlapping calls share one reload.
+  Future<void> refresh() {
+    if (isDemo || !_signedIn) return Future.value();
+    if (_refreshing != null) {
+      _refreshAgain = true;
+      return _refreshing!;
+    }
+    return _refreshing = _reload().whenComplete(() => _refreshing = null);
+  }
+
+  Future<void> _reload() async {
+    do {
+      _refreshAgain = false;
+      final snapshot = await _backend!.load();
+      if (!_signedIn) return; // signed out while it was loading
+      _apply(snapshot);
+      _changed();
+    } while (_refreshAgain);
+  }
+
+  /// A background reload: if it fails, the next one will catch up.
+  void _refreshQuietly() {
+    refresh().catchError((Object e) => debugPrint('Reload failed: $e'));
+  }
+
+  /// The server reported a change. Several often arrive together, so wait a
+  /// moment and reload once.
+  void _refreshSoon() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), _refreshQuietly);
+  }
+
+  /// Sends a change to the server, then reloads so every screen shows the
+  /// result.
+  Future<T> _send<T>(Future<T> Function(Backend b) change) async {
+    final result = await change(_backend!);
+    await refresh();
+    for (final id in _stats.keys.toList()) {
+      unawaited(loadStats(id));
+    }
+    return result;
+  }
+
+  /// profile_stats(): asks the server for a person's hosted, joined, friend
+  /// and mutual-friend counts, which cover outings you can't see. Screens
+  /// call this when a profile or outing opens. Does nothing in demo mode.
+  Future<void> loadStats(String id) async {
+    final b = _backend;
+    if (b == null) return;
+    try {
+      _stats[id] = await b.profileStats(id);
+      notifyListeners();
+    } on RuleError catch (e) {
+      debugPrint('Could not load profile numbers: ${e.message}');
+    }
+  }
+
+  @override
+  void dispose() {
+    _userSub?.cancel();
+    _remoteSub?.cancel();
+    _poll?.cancel();
+    _debounce?.cancel();
+    _backend?.dispose();
+    session.dispose();
+    super.dispose();
+  }
+
+  // ---- People and friends (F7, F10) --------------------------------------
+
+  Person person(String id) => people[id] ?? Person(id: id, name: 'Student');
+
+  Set<String> friendIdsOf(String id) => _friends[id] ?? const {};
+  bool areFriends(String a, String b) => friendIdsOf(a).contains(b);
+
+  List<Person> get myFriends => _sortedPeople(friendIdsOf(meId));
+  List<Person> get incomingRequests => _sortedPeople(
+      _requests.where((r) => r.$2 == meId).map((r) => r.$1));
+  List<Person> get sentRequests => _sortedPeople(
+      _requests.where((r) => r.$1 == meId).map((r) => r.$2));
+
+  List<Person> _sortedPeople(Iterable<String> ids) =>
+      ids.map(person).toList()..sort((a, b) => a.name.compareTo(b.name));
+
+  /// friend_status()
+  FriendStatus friendStatus(String id) {
+    if (id == meId) return FriendStatus.self;
+    if (areFriends(meId, id)) return FriendStatus.friends;
+    if (_requests.contains((meId, id))) return FriendStatus.requested;
+    if (_requests.contains((id, meId))) return FriendStatus.incoming;
+    return FriendStatus.none;
+  }
+
+  /// mutual_friend_count()
+  int mutualFriendCount(String id) =>
+      _stats[id]?.mutualFriends ??
+      friendIdsOf(meId).intersection(friendIdsOf(id)).length;
+
+  int friendCount(String id) =>
+      _stats[id]?.friends ?? friendIdsOf(id).length;
+
+  /// Students whose name matches, minus yourself and anyone you blocked.
+  List<Person> searchPeople(String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return [];
+    return people.values
+        .where((p) =>
+            p.id != meId &&
+            !blockedIds.contains(p.id) &&
+            p.name.toLowerCase().contains(q))
+        .toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  /// The grey line under a person's name in lists.
+  String personSubtitle(String id) {
+    final status = friendStatus(id);
+    if (status == FriendStatus.friends) {
+      final weekEnd = now.add(const Duration(days: 7));
+      final going = outings
+          .where((o) =>
+              !o.cancelled &&
+              o.memberIds.contains(id) &&
+              o.startsAt.isAfter(now) &&
+              o.startsAt.isBefore(weekEnd) &&
+              canSee(o))
+          .length;
+      if (going > 0) return 'Going to ${plural(going, 'outing')} this week';
+    } else {
+      final mutual = mutualFriendCount(id);
+      if (mutual > 0) return plural(mutual, 'mutual friend');
+    }
+    final shared = myGroups.where((g) => g.hasMember(id));
+    if (shared.isNotEmpty) return shared.first.name;
+    final p = person(id);
+    return p.yearAndMajor.isEmpty ? 'Berkeley student' : p.yearAndMajor;
+  }
+
+  /// send_friend_request(). At most 20 pending sent requests.
+  Future<void> sendFriendRequest(String id) async {
+    if (!isDemo) {
+      await _send((b) => b.sendFriendRequest(id));
+      return;
+    }
+    if (friendStatus(id) != FriendStatus.none) return;
+    if (blockedIds.contains(id)) throw RuleError('You blocked this person.');
+    if (sentRequests.length >= 20) {
+      throw RuleError('You have 20 pending requests. Wait for some replies.');
+    }
+    _requests.add((meId, id));
+    _changed();
+  }
+
+  /// respond_friend_request(false) on a request you sent.
+  Future<void> cancelFriendRequest(String id) async {
+    if (!isDemo) {
+      await _send((b) => b.respondFriendRequest(id, accept: false));
+      return;
+    }
+    _requests.remove((meId, id));
+    _changed();
+  }
+
+  /// respond_friend_request(). Only the recipient can accept.
+  Future<void> respondFriendRequest(String fromId,
+      {required bool accept}) async {
+    if (!isDemo) {
+      await _send((b) => b.respondFriendRequest(fromId, accept: accept));
+      return;
+    }
+    if (!_requests.remove((fromId, meId))) return;
+    if (accept) addFriendship(meId, fromId);
+    _changed();
+  }
+
+  /// remove_friend()
+  Future<void> removeFriend(String id) async {
+    if (!isDemo) {
+      await _send((b) => b.removeFriend(id));
+      return;
+    }
+    _friends[meId]?.remove(id);
+    _friends[id]?.remove(meId);
+    _changed();
+  }
+
+  /// block_user(). Also removes the friendship and pending requests.
+  Future<void> blockUser(String id) async {
+    if (!isDemo) {
+      await _send((b) => b.blockUser(id));
+      return;
+    }
+    blockedIds.add(id);
+    _friends[meId]?.remove(id);
+    _friends[id]?.remove(meId);
+    _requests.remove((meId, id));
+    _requests.remove((id, meId));
+    _changed();
+  }
+
+  Future<void> unblockUser(String id) async {
+    if (!isDemo) {
+      await _send((b) => b.unblockUser(id));
+      return;
+    }
+    blockedIds.remove(id);
+    _changed();
+  }
+
+  /// reports insert
+  Future<void> report({
+    String? outingId,
+    String? userId,
+    required String reason,
+  }) async {
+    if (!isDemo) {
+      await _backend!.report(outingId: outingId, userId: userId, reason: reason);
+      return;
+    }
+    reports.add('${outingId ?? userId}: $reason');
+  }
+
+  // ---- Groups (F6) --------------------------------------------------------
+
+  Group? group(String id) => groups[id];
+
+  List<Group> get myGroups =>
+      groups.values.where((g) => g.hasMember(meId)).toList();
+
+  Group _loadedGroup(String id) =>
+      groups[id] ??
+      (throw RuleError('That worked, but the group hasn\'t loaded yet.'));
+
+  /// create_group(). The creator becomes its admin.
+  Future<Group> createGroup(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) throw RuleError('Give the group a name.');
+    if (!isDemo) {
+      return _loadedGroup(await _send((b) => b.createGroup(trimmed)));
+    }
+    final g = Group(
+      id: newId('g'),
+      name: trimmed,
+      inviteCode: _newInviteCode(),
+      adminIds: {meId},
+      memberIds: [meId],
+    );
+    groups[g.id] = g;
+    _changed();
+    return g;
+  }
+
+  /// join_group(). Works with the 6-character code or an invite link.
+  Future<Group> joinGroup(String code) async {
+    if (!isDemo) {
+      return _loadedGroup(await _send((b) => b.joinGroup(code)));
+    }
+    final wanted = code.trim().toUpperCase();
+    final match = groups.values.where((g) => g.inviteCode == wanted);
+    if (match.isEmpty) throw RuleError('No group has that code.');
+    final g = match.first;
+    if (!g.hasMember(meId)) {
+      g.memberIds.add(meId);
+      _changed();
+    }
+    return g;
+  }
+
+  /// reset_invite_code(). Admins only.
+  Future<void> resetInviteCode(String groupId) async {
+    if (!isDemo) {
+      await _send((b) => b.resetInviteCode(groupId));
+      return;
+    }
+    final g = groups[groupId]!;
+    if (!g.isAdmin(meId)) throw RuleError('Only admins can reset the code.');
+    g.inviteCode = _newInviteCode();
+    _changed();
+  }
+
+  /// remove_group_member(). Admins remove others; anyone can leave.
+  /// Outings a person already joined stay theirs.
+  Future<void> removeGroupMember(String groupId, String userId) async {
+    if (!isDemo) {
+      await _send((b) => b.removeGroupMember(groupId, userId));
+      return;
+    }
+    final g = groups[groupId]!;
+    if (userId != meId && !g.isAdmin(meId)) {
+      throw RuleError('Only admins can remove members.');
+    }
+    g.memberIds.remove(userId);
+    g.adminIds.remove(userId);
+    if (g.memberIds.isEmpty) {
+      groups.remove(g.id);
+    } else if (g.adminIds.isEmpty) {
+      g.adminIds.add(g.memberIds.first);
+    }
+    _changed();
+  }
+
+  Future<void> leaveGroup(String groupId) => removeGroupMember(groupId, meId);
+
+  String _newInviteCode() {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    while (true) {
+      final code = List.generate(
+        6,
+        (_) => alphabet[_random.nextInt(alphabet.length)],
+      ).join();
+      if (groups.values.every((g) => g.inviteCode != code)) return code;
+    }
+  }
+
+  // ---- Outings: reading (F4, F5) -----------------------------------------
+
+  Outing? outing(String id) {
+    for (final o in outings) {
+      if (o.id == id) return o;
+    }
+    return null;
+  }
+
+  /// The visibility rule. An outing is returned only if it is public, you
+  /// host it, you already joined it, you are in one of its groups, you are
+  /// one of its specific friends, or it is shared with all friends and the
+  /// host is your friend.
+  ///
+  /// When connected, the database has already applied this rule (see
+  /// private.can_see_outing in supabase/migrations), so everything in the
+  /// local copy is visible by definition.
+  bool canSee(Outing o) {
+    if (!isDemo) return true;
+    if (o.hostId == meId) return true;
+    if (blockedIds.contains(o.hostId)) return false;
+    if (o.isPublic) return true;
+    if (o.memberIds.contains(meId)) return true;
+    if (o.specificFriendIds.contains(meId)) return true;
+    if (o.shareWithFriends && areFriends(meId, o.hostId)) return true;
+    return o.groupIds.any((id) => groups[id]?.hasMember(meId) ?? false);
+  }
+
+  /// Outings leave the feed 2 hours after they start.
+  bool isUpcoming(Outing o) =>
+      !o.cancelled && o.startsAt.isAfter(now.subtract(const Duration(hours: 2)));
+
+  bool matchesTime(Outing o, TimeFilter filter) {
+    final today = dateOnly(now);
+    final day = dateOnly(o.startsAt);
+    switch (filter) {
+      case TimeFilter.now:
+        return o.startsAt.isBefore(now.add(const Duration(hours: 2)));
+      case TimeFilter.tonight:
+        return day == today && o.startsAt.hour >= 17;
+      case TimeFilter.tomorrow:
+        return day == DateTime(today.year, today.month, today.day + 1);
+      case TimeFilter.weekend:
+        // The coming Saturday and Sunday (or what's left of them).
+        if (o.startsAt.weekday < DateTime.saturday) return false;
+        final daysAhead = day.difference(today).inDays;
+        return daysAhead >= 0 && daysAhead <= DateTime.sunday - today.weekday;
+    }
+  }
+
+  /// The feed and the map: the tab, every filter chip and the sort, applied
+  /// to the outings this student can see.
+  List<Outing> feed({
+    FeedTab tab = FeedTab.explore,
+    TimeFilter? time,
+    Set<Category> categories = const {},
+    bool friendsGoing = false,
+    FeedSort sort = FeedSort.soonest,
+  }) {
+    final result = outings.where((o) {
+      if (!isUpcoming(o) || !canSee(o)) return false;
+      if ((tab == FeedTab.explore) != o.isPublic) return false;
+      if (time != null && !matchesTime(o, time)) return false;
+      if (categories.isNotEmpty && !categories.contains(o.category)) {
+        return false;
+      }
+      if (friendsGoing && friendsGoingCount(o) == 0) return false;
+      return true;
+    }).toList();
+    if (sort == FeedSort.nearest) {
+      result.sort((a, b) => milesTo(a).compareTo(milesTo(b)));
+    } else {
+      result.sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    }
+    return result;
+  }
+
+  List<Outing> groupOutings(String groupId) => outings
+      .where((o) => o.groupIds.contains(groupId) && isUpcoming(o) && canSee(o))
+      .toList()
+    ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+
+  List<Outing> _visibleSorted(bool Function(Outing) test) =>
+      outings.where((o) => !o.cancelled && test(o) && canSee(o)).toList()
+        ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+
+  List<Outing> hostedBy(String id) => _visibleSorted((o) => o.hostId == id);
+  List<Outing> joinedBy(String id) =>
+      _visibleSorted((o) => o.hostId != id && o.memberIds.contains(id));
+
+  /// hosted_count(). Trust signal on outing pages; a series counts once.
+  int hostedCount(String id) =>
+      _stats[id]?.hosted ??
+      outings
+          .where((o) => o.hostId == id && !o.cancelled)
+          .map((o) => o.seriesId ?? o.id)
+          .toSet()
+          .length;
+
+  int joinedCount(String id) =>
+      _stats[id]?.joined ??
+      outings
+          .where(
+              (o) => o.hostId != id && !o.cancelled && o.memberIds.contains(id))
+          .length;
+
+  int friendsGoingCount(Outing o) =>
+      o.memberIds.where((id) => areFriends(meId, id)).length;
+
+  double milesTo(Outing o) =>
+      milesBetween(location.current, GeoPoint(o.lat, o.lng));
+
+  /// "Friends and Unit 2, Floor 4"
+  String visibilityLabel(Outing o) {
+    if (o.isPublic) return 'Everyone';
+    final friendCount = o.specificFriendIds.length;
+    final label = joinWithAnd([
+      if (o.shareWithFriends) 'Friends',
+      if (friendCount > 0) plural(friendCount, 'friend'),
+      for (final id in o.groupIds)
+        if (groups[id] != null) groups[id]!.name,
+    ]);
+    // Shared through a group you're not in, or one you've since left.
+    return label.isEmpty ? 'the people it was shared with' : label;
+  }
+
+  /// Everyone an outing was shared with, each once, never the host (F12).
+  /// Public outings notify no one.
+  Set<String> recipientsOf(Outing o) {
+    if (o.isPublic) return {};
+    return {
+      if (o.shareWithFriends) ...friendIdsOf(o.hostId),
+      ...o.specificFriendIds,
+      for (final id in o.groupIds) ...?groups[id]?.memberIds,
+    }..remove(o.hostId);
+  }
+
+  // ---- Outings: writing (F2, F5) -----------------------------------------
+
+  /// create_outing(). With repeat days it creates one outing per matching
+  /// date over the next 4 weeks, linked as a series, and returns the first.
+  /// When connected it then asks the server to alert the people it was
+  /// shared with (notify-outing).
+  Future<Outing> createOuting(OutingDraft draft) async {
+    final Outing created;
+    final b = _backend;
+    if (b != null) {
+      // Checked here first for an instant answer; the server checks again.
+      _validate(draft, hostId: meId, requireFuture: true);
+      final id = await _send((b) => b.createOuting(draft));
+      created = outing(id) ??
+          (throw RuleError('Posted, but it hasn\'t loaded yet.'));
+      unawaited(b.notifyOuting(id));
+    } else {
+      created = createOutingAs(meId, draft);
+    }
+    lastVisibility = OutingDraft()
+      ..isPublic = draft.isPublic
+      ..shareWithFriends = draft.shareWithFriends
+      ..specificFriendIds = {...draft.specificFriendIds}
+      ..groupIds = {...draft.groupIds};
+    return created;
+  }
+
+  /// Demo mode's create_outing. Also used to build the demo data.
+  Outing createOutingAs(String hostId, OutingDraft draft) {
+    _validate(draft, hostId: hostId, requireFuture: true);
+    final first = draft.startsAt!;
+    final dates = <DateTime>[];
+    if (draft.repeatDays.isEmpty) {
+      dates.add(first);
+    } else {
+      for (var i = 0; i < 28; i++) {
+        final date = DateTime(
+            first.year, first.month, first.day + i, first.hour, first.minute);
+        if (draft.repeatDays.contains(date.weekday) && date.isAfter(now)) {
+          dates.add(date);
+        }
+      }
+    }
+    final seriesId = draft.repeatDays.isEmpty ? null : newId('s');
+    final created = [
+      for (final date in dates)
+        Outing(
+          id: newId('o'),
+          hostId: hostId,
+          what: draft.what.trim(),
+          category: draft.category!,
+          placeName: draft.placeName.trim(),
+          placeAddress: draft.placeAddress.trim(),
+          lat: draft.lat ?? campusCenter.lat,
+          lng: draft.lng ?? campusCenter.lng,
+          startsAt: date,
+          expectedSize: draft.expectedSize,
+          hardLimit: draft.hardLimit,
+          isPublic: draft.isPublic,
+          shareWithFriends: draft.shareWithFriends,
+          specificFriendIds: {...draft.specificFriendIds},
+          groupIds: {...draft.groupIds},
+          estimatedCost: draft.estimatedCost,
+          repeatDays: {...draft.repeatDays},
+          seriesId: seriesId,
+        ),
+    ];
+    outings.addAll(created);
+    _changed();
+    return created.first;
+  }
+
+  /// update_outing(). Host only. [wholeSeries] applies everything except the
+  /// date to every upcoming date of a repeating outing.
+  Future<void> updateOuting(String id, OutingDraft draft,
+      {bool wholeSeries = false}) async {
+    final target = outing(id)!;
+    if (target.hostId != meId) throw RuleError('Only the host can edit this.');
+    _validate(draft, hostId: meId, requireFuture: false);
+    if (draft.expectedSize < target.goingCount && draft.hardLimit) {
+      throw RuleError(
+          '${target.goingCount} people are already going. Raise the limit.');
+    }
+    if (!isDemo) {
+      await _send((b) => b.updateOuting(id, draft, wholeSeries: wholeSeries));
+      return;
+    }
+    final toChange = wholeSeries && target.seriesId != null
+        ? outings.where((o) =>
+            o.seriesId == target.seriesId && !o.cancelled && isUpcoming(o))
+        : [target];
+    for (final o in toChange) {
+      final when = draft.startsAt!;
+      o
+        ..what = draft.what.trim()
+        ..category = draft.category!
+        ..placeName = draft.placeName.trim()
+        ..placeAddress = draft.placeAddress.trim()
+        ..lat = draft.lat ?? o.lat
+        ..lng = draft.lng ?? o.lng
+        ..startsAt = o == target
+            ? when
+            : DateTime(o.startsAt.year, o.startsAt.month, o.startsAt.day,
+                when.hour, when.minute)
+        ..expectedSize = draft.expectedSize
+        ..hardLimit = draft.hardLimit
+        ..isPublic = draft.isPublic
+        ..shareWithFriends = draft.shareWithFriends
+        ..specificFriendIds = {...draft.specificFriendIds}
+        ..groupIds = {...draft.groupIds}
+        ..estimatedCost = draft.estimatedCost;
+    }
+    _changed();
+  }
+
+  /// cancel_outing(). Host only; one date or the whole series.
+  Future<void> cancelOuting(String id, {bool wholeSeries = false}) async {
+    final target = outing(id)!;
+    if (target.hostId != meId) throw RuleError('Only the host can cancel.');
+    if (!isDemo) {
+      await _send((b) => b.cancelOuting(id, wholeSeries: wholeSeries));
+      return;
+    }
+    for (final o in outings) {
+      final inSeries = wholeSeries &&
+          target.seriesId != null &&
+          o.seriesId == target.seriesId &&
+          isUpcoming(o);
+      if (o == target || inSeries) o.cancelled = true;
+    }
+    _changed();
+  }
+
+  /// join_outing(). The server checks the hard limit while holding a lock on
+  /// the outing, so two people can't take the last spot.
+  Future<void> joinOuting(String id) async {
+    if (!isDemo) {
+      await _send((b) => b.joinOuting(id));
+      return;
+    }
+    final o = outing(id)!;
+    if (o.cancelled) throw RuleError('This outing was cancelled.');
+    if (!canSee(o)) throw RuleError('This outing isn\'t shared with you.');
+    if (o.memberIds.contains(meId)) return;
+    if (o.isFull) throw RuleError('This outing is full.');
+    o.memberIds.add(meId);
+    _changed();
+  }
+
+  /// leave_outing(). The host can't leave, only cancel.
+  Future<void> leaveOuting(String id) async {
+    if (!isDemo) {
+      await _send((b) => b.leaveOuting(id));
+      return;
+    }
+    final o = outing(id)!;
+    if (o.hostId == meId) throw RuleError('Hosts cancel instead of leaving.');
+    o.memberIds.remove(meId);
+    _changed();
+  }
+
+  void _validate(
+    OutingDraft d, {
+    required String hostId,
+    required bool requireFuture,
+  }) {
+    final what = d.what.trim();
+    if (what.isEmpty) throw RuleError('Say what you\'re doing.');
+    if (what.length > 100) throw RuleError('Keep it under 100 characters.');
+    if (d.category == null) throw RuleError('Pick a category.');
+    if (d.placeName.trim().isEmpty) throw RuleError('Add a place.');
+    if (d.startsAt == null) throw RuleError('Pick a date and time.');
+    if (requireFuture && !d.startsAt!.isAfter(now)) {
+      throw RuleError('Pick a time in the future.');
+    }
+    if (d.expectedSize < 2 || d.expectedSize > 20) {
+      throw RuleError('Group size is 2 to 20.');
+    }
+    final cost = d.estimatedCost;
+    if (cost != null && cost != 0 && (cost < 0.01 || cost > 999.99)) {
+      throw RuleError('Cost must be between \$0.01 and \$999.99.');
+    }
+    if (!d.isPublic &&
+        !d.shareWithFriends &&
+        d.specificFriendIds.isEmpty &&
+        d.groupIds.isEmpty) {
+      throw RuleError('Choose who sees it.');
+    }
+    if (d.specificFriendIds.any((id) => !areFriends(hostId, id))) {
+      throw RuleError('You can only pick people who are your friends.');
+    }
+    if (d.groupIds.any((id) => !(groups[id]?.hasMember(hostId) ?? false))) {
+      throw RuleError('You can only share with groups you\'re in.');
+    }
+  }
+
+  // ---- Seeding helpers ----------------------------------------------------
+
+  void addPerson(Person p) => people[p.id] = p;
+  void addGroup(Group g) => groups[g.id] = g;
+
+  void addFriendship(String a, String b) {
+    _friends.putIfAbsent(a, () => {}).add(b);
+    _friends.putIfAbsent(b, () => {}).add(a);
+  }
+
+  void addFriendRequest({required String from, required String to}) =>
+      _requests.add((from, to));
+
+  void _changed({bool sessionChanged = false}) {
+    notifyListeners();
+    if (sessionChanged) session.value++;
+  }
+}

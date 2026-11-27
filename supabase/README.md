@@ -1,0 +1,216 @@
+# TagAlong backend (Supabase)
+
+Everything the database and server need: tables, security rules, database
+functions and four Edge Functions. The Flutter app talks to it through one
+file, `lib/data/supabase_backend.dart`, when it is run with `env.json`.
+
+```
+supabase/
+  migrations/
+    …01_tables.sql     11 tables and their constraints
+    …02_security.sql   the visibility rule, row-level security, grants, Realtime
+    …03_outings.sql    feed, post, edit, cancel, join, leave
+    …04_people.sql     sign-up trigger, profiles, friends, groups, block
+    …05_alerts.sql     who gets alerted and how; who may call what
+  functions/
+    notify-outing/     sends pushes, texts and calls for a new outing
+    verify-phone/      confirms a phone number with a one-time code
+    twilio-inbound/    a STOP reply switches someone back to app alerts
+    places-search/     Google Places search, with the key kept on the server
+  seed.sql             optional demo students, groups and outings
+  tests/rules_test.sql checks that the rules hold
+```
+
+## Set it up
+
+You need a free Supabase project. Node is already installed, so the Supabase
+CLI runs through `npx` with nothing to install.
+
+1. **Create a project** at supabase.com and note its project ref (the id in
+   its URL).
+
+2. **Apply the migrations.** Run these inside the `tagalong_app` folder, not
+   the `TagALong` folder above it: the CLI looks for `supabase/` in the folder
+   you are in.
+
+   ```
+   cd tagalong_app
+   npx supabase login
+   npx supabase link --project-ref YOUR_PROJECT_REF
+   npx supabase db push --remote
+   ```
+
+   `--remote` matters. Without it `db push` targets a local database that
+   needs Docker, and fails with "failed to connect to postgres … 127.0.0.1".
+
+   Or paste the five files in `migrations/` into the dashboard's SQL editor,
+   in order.
+
+3. **Check the rules.** Run `tests/rules_test.sql` (the command is under "How
+   this was tested" below, or paste it into the SQL editor). It signs in as
+   several made-up students, tries to break each rule, and rolls everything
+   back. No error means every check passed.
+
+4. **Turn on Google sign-in.** Three places:
+
+   - *Google Cloud Console:* create an OAuth client (type: Web application)
+     with the authorized redirect URI
+     `https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback`.
+   - *Supabase dashboard, Authentication → Providers → Google:* turn it on and
+     paste in the client id and secret. Until this is done, "Continue with
+     Google" lands on a page saying `provider is not enabled`.
+   - *Supabase dashboard, Authentication → URL Configuration → Redirect URLs:*
+     add every address the app runs at, so sign-in can return to it:
+
+     ```
+     http://localhost:3000/**
+     http://localhost:8123/**
+     edu.berkeley.tagalong://login-callback
+     ```
+
+     The first is `flutter run` on the web, the second is the local preview
+     of a built site, the third is the phone apps. Add your Vercel address
+     (`https://your-app.vercel.app/**`) once you deploy.
+
+   Non-Berkeley accounts are rejected by the database itself (the
+   `handle_new_user` trigger), whatever the app does.
+
+5. **Tell the app where the project is.** Put the project URL and public key
+   in `tagalong_app/env.json` (never the service-role key):
+
+   ```json
+   {
+     "SUPABASE_URL": "https://YOUR_PROJECT_REF.supabase.co",
+     "SUPABASE_ANON_KEY": "your publishable or anon key"
+   }
+   ```
+
+6. **Optional: demo data.** Paste `seed.sql` into the SQL editor so the feed
+   isn't empty. The top of the file says what it adds and how to remove it.
+
+7. **Deploy the Edge Functions.**
+
+   ```
+   npx supabase functions deploy notify-outing
+   npx supabase functions deploy verify-phone
+   npx supabase functions deploy twilio-inbound
+   npx supabase functions deploy places-search
+   ```
+
+8. **Add secrets** for the services you have. Each one is optional; without
+   it that feature falls back as shown.
+
+   | Secret | Used by | Without it |
+   | --- | --- | --- |
+   | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` | notify-outing | Free mode: texts are handed to the host's phone to send, calls become app notifications |
+   | `TWILIO_VERIFY_SERVICE_SID` | verify-phone | Phone numbers can't be confirmed, so everyone stays on app notifications |
+   | `TWILIO_WEBHOOK_URL` | twilio-inbound | Set it to the function's public URL, the same one you give Twilio |
+   | `FCM_SERVICE_ACCOUNT` | notify-outing | No push; app notifications still appear inside the app |
+   | `GOOGLE_PLACES_API_KEY` | places-search | "Where" is free text only |
+
+   ```
+   npx supabase secrets set TWILIO_ACCOUNT_SID=AC… TWILIO_AUTH_TOKEN=…
+   ```
+
+   Only the project URL and the public anon key ever go in the Flutter app.
+   The secrets above and the service-role key stay in Supabase.
+
+## What the app calls
+
+Every call is in `lib/data/supabase_backend.dart`.
+
+| The app wants to… | It calls | PRD |
+| --- | --- | --- |
+| Load what the student may see | `get_my_profile()`, then plain reads of `profiles`, `groups` (with members), `friendships`, `blocks` and `outings` (with attendees and who it's shared with) | F4 to F7, F10 |
+| Post, edit, cancel | `create_outing`, `update_outing`, `cancel_outing` | F2 |
+| Join, leave | `join_outing`, `leave_outing` | F5 |
+| Hear about changes live | Realtime on `outings` and `outing_members` | F5 |
+| Alert the people it was shared with | the `notify-outing` Edge Function | F12 |
+| Edit name, year, major | an update on the `profiles` view | F7 |
+| Profile counts | `profile_stats` | F7, F10 |
+| Choose app, text or call | `set_notify_channel`, the `verify-phone` Edge Function | F11 |
+| Groups | `create_group`, `join_group`, `reset_invite_code`, `remove_group_member` | F6 |
+| Friends | `send_friend_request`, `respond_friend_request`, `remove_friend` | F10 |
+| Block, report | `block_user`, `unblock_user`, an insert into `reports` | F9 |
+
+Written and tested in the database but not called by the app yet:
+`feed_outings` and the `outing_cards` view (the app filters the feed itself),
+`respond_join_request`, `claim_device_sms_targets`, `friend_status`,
+`mutual_friend_count`, `hosted_count`, `set_push_token` and the
+`places-search` Edge Function.
+
+Each function's parameters are listed at the top of its definition in the
+migration files. Errors come back as a sentence the app can show as is
+("This outing is full.").
+
+## The rules, and where each one lives
+
+- **Berkeley only:** `handle_new_user` in `…04_people.sql`.
+- **Who can see an outing:** `private.can_see_outing` in `…02_security.sql`.
+  Public, or you host it, or you already joined it, or you're in one of its
+  groups, or you're one of its specific friends, or it's shared with all
+  friends and the host is your friend. A block in either direction hides it.
+  The policies on outings, attendee lists and the card view all use this one
+  function, and Realtime follows the same policies.
+- **Private profile fields:** other students can read only name, year, major
+  and photo (column grants in `…02_security.sql`). Phone numbers leave the
+  database in exactly one place, `claim_device_sms_targets`, and only to the
+  host of an outing that person was invited to.
+- **Hard limit:** `join_outing` locks the outing row while it counts, so two
+  people can't take the last spot.
+- **Repeating outings:** `create_outing` makes one outing per matching date
+  for 4 weeks, in Pacific time so the hour survives daylight saving.
+- **Alerts:** `queue_outing_notifications` in `…05_alerts.sql`. One per person
+  per outing, never the host, nothing for public outings, first date only
+  for a series, 5 outings per host per day, quiet hours 10 PM to 8 AM.
+- **Limits:** 20 pending friend requests; group sizes 2 to 20; cost up to
+  $999.99; outings must start in the future.
+
+Signed-out visitors can read and call nothing. Signed-in students can read
+only through the policies and can change data only through the functions
+(plus their own profile, marking their notifications read, and filing
+reports).
+
+## Where this differs from the PRD
+
+- **Editing is a function** (`update_outing`), not a direct table update, so
+  changing who sees an outing is checked the same way as when posting.
+- **Leaving sets a member's status to `left`** instead of deleting the row.
+  Realtime can't apply security rules to deletes, so a delete would tell
+  every subscriber who left which outing.
+- **Extra columns:** `outings.place_address` (the app shows it under the
+  place name), `outings.requires_approval` (the "approve requests" switch
+  from F9), `notifications.kind` (so a cancellation notice doesn't collide
+  with the invite) and `notifications.read_at`.
+- **Blocking hides both ways.** The PRD says you stop seeing their outings;
+  here they also stop seeing yours, and can't send you a friend request.
+- **More functions than the PRD's 17:** 26 database functions, 2 views and 4
+  Edge Functions.
+
+## How this was tested
+
+The migrations, `seed.sql` (run twice) and `tests/rules_test.sql` all run
+clean on an embedded Postgres with a small stand-in for Supabase's `auth`
+schema and roles. Deliberately breaking five rules (the visibility rule, the
+hard limit, the Berkeley check, blocking, and the phone column grant) made
+the tests fail each time. The Edge Functions pass Deno's type check, and the
+Twilio signature check reproduces the example in Twilio's documentation.
+
+On 2026-11-26 the migrations were applied to the real Supabase project
+(Postgres 17.12) and the rule tests passed there too, leaving nothing behind.
+To run them again from the `tagalong_app` folder:
+
+```
+npx supabase db query --remote -f supabase/tests/rules_test.sql
+```
+
+No error means every check passed; a broken rule prints the failed check.
+
+The app's side was checked against the live project too: every read, update
+and function call it makes was sent with only the public key. Each was
+recognised (right names, arguments and joins) and refused, since signed-out
+callers are allowed nothing.
+
+Not tested, because it needs more of your accounts: a real Google sign-in and
+everything after it in the running app, Realtime delivery, the deployed Edge
+Functions, and real Twilio, Firebase and Google Places calls.
