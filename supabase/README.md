@@ -59,18 +59,30 @@ CLI runs through `npx` with nothing to install.
    - *Supabase dashboard, Authentication → Providers → Google:* turn it on and
      paste in the client id and secret. Until this is done, "Continue with
      Google" lands on a page saying `provider is not enabled`.
-   - *Supabase dashboard, Authentication → URL Configuration → Redirect URLs:*
-     add every address the app runs at, so sign-in can return to it:
+   - *Supabase dashboard, Authentication → URL Configuration:* tell Supabase
+     where sign-in may return to.
+
+     **Site URL:** `https://tagalong-drab.vercel.app` (the live site). This
+     is where Supabase sends anyone whose return address it doesn't accept.
+
+     **Redirect URLs:** one line for every other place the app runs:
 
      ```
+     https://tagalong-drab.vercel.app/**
      http://localhost:3000/**
      http://localhost:8123/**
      edu.berkeley.tagalong://login-callback
      ```
 
-     The first is `flutter run` on the web, the second is the local preview
-     of a built site, the third is the phone apps. Add the live site too
-     (`https://tagalong-drab.vercel.app/**`) and make it the Site URL.
+     The second is `flutter run` on the web, the third is the local preview
+     of a built site, the fourth is the phone apps.
+
+     If signing in on one address lands you on another (the live site sending
+     you to `localhost:3000`, say), the address you started from isn't
+     accepted: its line is missing or misspelled, and Supabase fell back to
+     the Site URL. A `/**` line matches `https://site/` and everything under
+     it, but not a bare `https://site`, which is why the app always sends an
+     address ending in a path.
 
    Non-Berkeley accounts are rejected by the database itself (the
    `handle_new_user` trigger), whatever the app does.

@@ -83,8 +83,15 @@ class SupabaseBackend implements Backend {
           OAuthProvider.google,
           // On the web, come back to the page that was asked for (an invite
           // link, say); on phones, back into the app.
+          //
+          // The address always has a path, at least "/". Supabase's list of
+          // allowed addresses is written like https://site/** and that
+          // pattern does not match a bare https://site with nothing after
+          // it. When nothing matches, Supabase sends the student to its
+          // default Site URL instead, which is how sign-in on the live site
+          // once ended up at localhost.
           redirectTo:
-              kIsWeb ? Uri.base.origin + (returnTo ?? '') : mobileRedirect,
+              kIsWeb ? Uri.base.origin + (returnTo ?? '/') : mobileRedirect,
           // Offer Berkeley accounts first. The database still rejects any
           // other domain; this only tidies up the Google screen.
           queryParams: const {'hd': 'berkeley.edu', 'prompt': 'select_account'},
