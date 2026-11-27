@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart' hide Category;
 
+import '../models/app_notification.dart';
 import '../models/category.dart';
 import '../models/group.dart';
 import '../models/outing.dart';
@@ -96,6 +97,10 @@ class Repo extends ChangeNotifier {
   final Set<String> blockedIds = {};
   final List<String> reports = [];
 
+  /// Alerts. Connected: your own, from the server. Demo: everyone's, made
+  /// here when an outing is shared or cancelled.
+  final List<AppNotification> _notifications = [];
+
   /// Profile numbers counted by the server, by person. Connected mode only.
   final Map<String, ProfileStats> _stats = {};
   int _nextId = 1;
@@ -184,6 +189,12 @@ class Repo extends ChangeNotifier {
   Future<void> signOut() async {
     final b = _backend;
     if (b != null) {
+      // Stop phone notifications for this account on this device first.
+      try {
+        await b.setPushToken(null);
+      } on RuleError catch (e) {
+        debugPrint('Could not clear the push token: ${e.message}');
+      }
       await b.signOut(); // _onUser(null) follows
       return;
     }
@@ -351,6 +362,9 @@ class Repo extends ChangeNotifier {
     blockedIds
       ..clear()
       ..addAll(s.blockedIds);
+    _notifications
+      ..clear()
+      ..addAll(s.notifications);
     notifyChannel = s.notifyChannel;
     phone = s.phone;
     phoneVerified = s.phoneVerified;
@@ -584,6 +598,52 @@ class Repo extends ChangeNotifier {
       return;
     }
     reports.add('${outingId ?? userId}: $reason');
+  }
+
+  // ---- Notifications (F12) ------------------------------------------------
+
+  /// Your inbox, newest first: outings shared with you, and outings you
+  /// joined that were cancelled.
+  List<AppNotification> get notifications => _notifications
+      .where((n) => n.userId == meId && outing(n.outingId) != null)
+      .toList()
+    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+  int get unreadNotificationCount =>
+      notifications.where((n) => n.unread).length;
+
+  /// Marks your notifications as read (opening the inbox does this).
+  Future<void> markNotificationsRead() async {
+    if (unreadNotificationCount == 0) return;
+    if (!isDemo) {
+      await _send((b) => b.markNotificationsRead());
+      return;
+    }
+    for (final n in notifications) {
+      n.readAt ??= now;
+    }
+    _changed();
+  }
+
+  /// Connected mode: where to send this student's phone notifications.
+  Future<void> setPushToken(String? token) async {
+    await _backend?.setPushToken(token);
+  }
+
+  /// Demo mode's stand-in for the notify-outing function.
+  void _notify(Outing o, NotificationKind kind, Iterable<String> userIds) {
+    for (final userId in userIds) {
+      final exists = _notifications.any((n) =>
+          n.userId == userId && n.outingId == o.id && n.kind == kind);
+      if (exists) continue; // one per person per outing
+      _notifications.add(AppNotification(
+        id: newId('n'),
+        userId: userId,
+        outingId: o.id,
+        kind: kind,
+        createdAt: now,
+      ));
+    }
   }
 
   // ---- Groups (F6) --------------------------------------------------------
@@ -942,6 +1002,9 @@ class Repo extends ChangeNotifier {
         ),
     ];
     outings.addAll(created);
+    // Tell everyone it was shared with. A series alerts for its first date.
+    _notify(created.first, NotificationKind.invite,
+        recipientsOf(created.first));
     _changed();
     return created.first;
   }
@@ -1002,7 +1065,12 @@ class Repo extends ChangeNotifier {
           target.seriesId != null &&
           o.seriesId == target.seriesId &&
           isUpcoming(o);
-      if (o == target || inSeries) o.cancelled = true;
+      if (o == target || inSeries) {
+        o.cancelled = true;
+        // Everyone who joined is told, in the app.
+        _notify(o, NotificationKind.cancelled,
+            o.memberIds.where((id) => id != o.hostId));
+      }
     }
     _changed();
   }

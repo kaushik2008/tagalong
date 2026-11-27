@@ -126,6 +126,11 @@ class SupabaseBackend implements Backend {
               .gte('starts_at', since)
               .order('starts_at')
               .limit(1000),
+          _client
+              .from('notifications')
+              .select('id,outing_id,kind,read_at,created_at')
+              .order('created_at', ascending: false)
+              .limit(50),
         ]);
 
         final me = rows[0];
@@ -140,6 +145,7 @@ class SupabaseBackend implements Backend {
           friendships: rows[3] as List,
           blocks: rows[4] as List,
           outings: rows[5] as List,
+          notifications: rows[6] as List,
         );
       });
 
@@ -196,6 +202,12 @@ class SupabaseBackend implements Backend {
           table: 'outings',
           callback: ping,
         )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'notifications',
+          callback: ping,
+        )
         .subscribe();
   }
 
@@ -222,6 +234,17 @@ class SupabaseBackend implements Backend {
   @override
   Future<void> setNotifyChannel(NotifyChannel channel) => _guard(() => _client
       .rpc('set_notify_channel', params: {'p_channel': channel.name}));
+
+  @override
+  Future<void> markNotificationsRead() => _guard(() => _client
+      .from('notifications')
+      .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+      // Row-level security limits this to your own; only the unread ones.
+      .isFilter('read_at', null));
+
+  @override
+  Future<void> setPushToken(String? token) => _guard(
+      () => _client.rpc('set_push_token', params: {'p_token': token ?? ''}));
 
   @override
   Future<void> startPhoneCheck(String phone) =>

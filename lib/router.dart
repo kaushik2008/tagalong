@@ -9,6 +9,7 @@ import 'screens/group_page.dart';
 import 'screens/groups.dart';
 import 'screens/login.dart';
 import 'screens/map.dart';
+import 'screens/notifications.dart';
 import 'screens/onboarding.dart';
 import 'screens/outing_detail.dart';
 import 'screens/post_outing.dart';
@@ -33,6 +34,7 @@ import 'widgets/bottom_nav.dart';
 ///   /me                 Your profile
 ///   /people/:id         Another student's profile
 ///   /settings           Notification preference and profile details
+///   /notifications      Inbox: outings shared with you, and cancellations
 GoRouter createRouter(Repo repo) {
   // Tabs switch without a slide animation.
   Page<void> tab(Widget child) => NoTransitionPage(child: child);
@@ -111,6 +113,10 @@ GoRouter createRouter(Repo repo) {
         ],
       ),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+      GoRoute(
+        path: '/notifications',
+        builder: (_, _) => const NotificationsScreen(),
+      ),
       GoRoute(
         path: '/join/:code',
         redirect: (_, state) async {

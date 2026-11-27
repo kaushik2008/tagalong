@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tagalong_app/data/repo.dart';
 import 'package:tagalong_app/data/snapshot.dart';
+import 'package:tagalong_app/models/app_notification.dart';
 import 'package:tagalong_app/models/category.dart';
 import 'package:tagalong_app/models/outing.dart';
 
@@ -309,6 +310,51 @@ void main() {
 
       await repo.respondFriendRequest(dev, accept: true);
       expect(repo.friendStatus(dev), FriendStatus.friends);
+    });
+  });
+
+  group('the inbox', () {
+    test('lists invitations and cancellations', () async {
+      final (repo, _) = await _signedIn();
+      final inbox = repo.notifications;
+      expect(inbox.length, 2);
+      expect(repo.unreadNotificationCount, 2);
+
+      final invite =
+          inbox.firstWhere((n) => n.kind == NotificationKind.invite);
+      expect(repo.outing(invite.outingId)!.what, 'Late-night ramen run');
+      final cancelled =
+          inbox.firstWhere((n) => n.kind == NotificationKind.cancelled);
+      // A cancelled outing is still loaded for the people who had joined.
+      expect(repo.outing(cancelled.outingId)!.what, 'Thrifting on Telegraph');
+      expect(repo.outing(cancelled.outingId)!.cancelled, isTrue);
+    });
+
+    test('opening it marks everything read', () async {
+      final (repo, fake) = await _signedIn();
+      await repo.markNotificationsRead();
+      expect(fake.calls, ['notifications read']);
+      expect(repo.unreadNotificationCount, 0);
+      expect(repo.notifications.length, 2, reason: 'read ones stay listed');
+
+      // Nothing unread: nothing is sent.
+      await repo.markNotificationsRead();
+      expect(fake.calls.length, 1);
+    });
+
+    test('a new invitation shows up without a refresh', () async {
+      final (repo, fake) = await _signedIn();
+      await repo.markNotificationsRead();
+      fake.someoneInvitesYou(_outingNamed(repo, 'Gym session at the RSF').id);
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      expect(repo.unreadNotificationCount, 1);
+      expect(repo.notifications.first.kind, NotificationKind.invite);
+    });
+
+    test('signing out stops phone notifications for this device', () async {
+      final (repo, fake) = await _signedIn();
+      await repo.signOut();
+      expect(fake.calls, ['set_push_token null', 'signOut']);
     });
   });
 

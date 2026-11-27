@@ -3,6 +3,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tagalong_app/data/repo.dart';
 import 'package:tagalong_app/data/seed.dart';
+import 'package:tagalong_app/models/app_notification.dart';
 import 'package:tagalong_app/models/category.dart';
 import 'package:tagalong_app/models/outing.dart';
 
@@ -174,6 +175,71 @@ void main() {
       expect(repo.feed(), contains(outing));
       now = _noon.add(const Duration(hours: 3, minutes: 1));
       expect(repo.feed(), isNot(contains(outing)));
+    });
+  });
+
+  group('notifications', () {
+    test('sharing an outing invites each person once, never the host',
+        () async {
+      final repo = _repo();
+      final before = repo.notifications.length;
+      final outing = await repo.createOuting(_draft()
+        ..isPublic = false
+        ..shareWithFriends = true
+        ..groupIds = {'unit2'});
+      expect(repo.notifications.length, before, reason: 'not the host');
+
+      repo.signIn('jordan@berkeley.edu'); // a friend and in the group
+      final mine =
+          repo.notifications.where((n) => n.outingId == outing.id).toList();
+      expect(mine.length, 1);
+      expect(mine.single.kind, NotificationKind.invite);
+      expect(mine.single.unread, isTrue);
+
+      await repo.markNotificationsRead();
+      expect(repo.unreadNotificationCount, 0);
+    });
+
+    test('public outings invite no one', () async {
+      final repo = _repo();
+      final outing = await repo.createOuting(_draft());
+      repo.signIn('jordan@berkeley.edu');
+      expect(repo.notifications.where((n) => n.outingId == outing.id), isEmpty);
+    });
+
+    test('a repeating outing invites for its first date only', () async {
+      final repo = _repo();
+      final first = await repo.createOuting(_draft()
+        ..isPublic = false
+        ..shareWithFriends = true
+        ..repeatDays = {1, 3, 5});
+      repo.signIn('jordan@berkeley.edu');
+      final seriesIds = {
+        for (final o in repo.outings)
+          if (o.seriesId == first.seriesId) o.id,
+      };
+      final invites =
+          repo.notifications.where((n) => seriesIds.contains(n.outingId));
+      expect(invites.map((n) => n.outingId), [first.id]);
+    });
+
+    test('cancelling tells everyone who joined', () async {
+      final repo = _repo();
+      final outing = await repo.createOuting(_draft());
+      repo.signIn('maya@berkeley.edu');
+      await repo.joinOuting(outing.id);
+      repo.signInAsDemoUser();
+      await repo.cancelOuting(outing.id);
+
+      repo.signIn('maya@berkeley.edu');
+      final mine =
+          repo.notifications.where((n) => n.outingId == outing.id).toList();
+      expect(mine.single.kind, NotificationKind.cancelled);
+    });
+
+    test('the demo student starts with invitations waiting', () {
+      final repo = _repo();
+      expect(repo.unreadNotificationCount, greaterThan(0));
     });
   });
 

@@ -625,6 +625,7 @@ declare
   v_quiet boolean := extract(hour from now() at time zone 'America/Los_Angeles') >= 22
                   or extract(hour from now() at time zone 'America/Los_Angeles') < 8;
   v_claim jsonb;
+  v_marked integer;
 begin
   -- Priya chose texts and has a confirmed number (what verify-phone writes).
   update public.users
@@ -685,6 +686,20 @@ begin
   assert (select count(*) from public.notifications) >= 1, 'Maya sees her own alerts';
   assert (select count(*) from public.notifications
           where user_id <> tests.id('maya')) = 0, 'and nobody else''s';
+
+  -- The inbox: she can mark her own read, and change nothing else.
+  update public.notifications set read_at = now() where read_at is null;
+  get diagnostics v_marked = row_count;
+  assert v_marked = 1, 'marking read touches only her own notification';
+  perform tests.fails(
+    $q$ update public.notifications set status = 'failed' $q$, '%permission denied%');
+  perform tests.fails(
+    $q$ update public.notifications set user_id = tests.id('maya') $q$, '%permission denied%');
+  perform tests.fails(
+    $q$ delete from public.notifications $q$, '%permission denied%');
+  perform tests.fails(
+    $q$ insert into public.notifications (outing_id, user_id) values (gen_random_uuid(), tests.id('maya')) $q$,
+    '%permission denied%');
   perform tests.act_as('kaushik');
   v_claim := public.claim_device_sms_targets(v_outing);
   assert v_claim -> 'phones' = (case when v_quiet then '[]' else '["+15105550101"]' end)::jsonb,

@@ -37,6 +37,26 @@ void main() {
     });
   });
 
+  group('notifications inbox', () {
+    testWidgets('the bell opens the inbox, and a row opens its outing',
+        (tester) async {
+      await tester.pumpWidget(TagAlongApp(repo: Repo()..signInAsDemoUser()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('notifications-bell')));
+      await tester.pumpAndSettle();
+      expect(find.text('Notifications'), findsOneWidget);
+      // The demo student was invited to several outings by friends and groups.
+      expect(find.textContaining('invited you'), findsWidgets);
+      expect(find.text('New'), findsWidgets);
+
+      await tester.tap(find.textContaining('invited you').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Outing'), findsOneWidget);
+      expect(find.text('Join outing'), findsOneWidget);
+    });
+  });
+
   group('connected', () {
     testWidgets('Google sign-in leads to the feed, and joining works',
         (tester) async {

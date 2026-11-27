@@ -32,6 +32,61 @@ List<Widget> categoryChips(FeedFilters filters) => [
         ),
     ];
 
+/// The square buttons at the top right of the feed (notifications, map).
+class _HeaderButton extends StatelessWidget {
+  const _HeaderButton({
+    super.key,
+    required this.icon,
+    required this.onTap,
+    this.showDot = false,
+  });
+
+  final AppIconData icon;
+  final VoidCallback onTap;
+
+  /// A gold dot in the corner: something unread.
+  final bool showDot;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Material(
+          color: AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: AppColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(child: AppIcon(icon)),
+            ),
+          ),
+        ),
+        if (showDot)
+          Positioned(
+            top: -3,
+            right: -3,
+            child: Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(
+                color: AppColors.gold,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.page, width: 2),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// 02 Feed  ·  /
 class FeedScreen extends StatelessWidget {
   const FeedScreen({super.key});
@@ -65,21 +120,16 @@ class FeedScreen extends StatelessWidget {
                 ],
               ),
             ),
-            Material(
-              color: AppColors.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(color: AppColors.border),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => context.go('/map'),
-                child: const SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Center(child: AppIcon(AppIcons.map)),
-                ),
-              ),
+            _HeaderButton(
+              key: const ValueKey('notifications-bell'),
+              icon: AppIcons.bell,
+              showDot: repo.unreadNotificationCount > 0,
+              onTap: () => context.push('/notifications'),
+            ),
+            const SizedBox(width: 8),
+            _HeaderButton(
+              icon: AppIcons.map,
+              onTap: () => context.go('/map'),
             ),
           ],
         ),

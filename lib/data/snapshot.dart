@@ -1,3 +1,4 @@
+import '../models/app_notification.dart';
 import '../models/category.dart';
 import '../models/group.dart';
 import '../models/outing.dart';
@@ -19,6 +20,7 @@ class Snapshot {
     required this.incomingRequestIds,
     required this.sentRequestIds,
     required this.blockedIds,
+    required this.notifications,
   });
 
   final Person me;
@@ -33,6 +35,9 @@ class Snapshot {
   final Set<String> sentRequestIds;
   final Set<String> blockedIds;
 
+  /// Your own alerts, newest first.
+  final List<AppNotification> notifications;
+
   /// Builds a snapshot from rows exactly as Supabase returns them.
   ///
   ///   me           get_my_profile()
@@ -42,6 +47,7 @@ class Snapshot {
   ///   blocks       blocks: blocked_id
   ///   outings      outings with outing_members(user_id, status, joined_at),
   ///                outing_groups(group_id), outing_recipients(user_id)
+  ///   notifications  notifications: id, outing_id, kind, read_at, created_at
   factory Snapshot.fromRows({
     required Map<String, dynamic> me,
     required List<dynamic> profiles,
@@ -49,6 +55,7 @@ class Snapshot {
     required List<dynamic> friendships,
     required List<dynamic> blocks,
     required List<dynamic> outings,
+    List<dynamic> notifications = const [],
   }) {
     final meId = me['id'] as String;
     final mePerson = personFromRow(me);
@@ -96,8 +103,26 @@ class Snapshot {
         for (final row in blocks.cast<Map<String, dynamic>>())
           row['blocked_id'] as String,
       },
+      notifications: [
+        for (final row in notifications.cast<Map<String, dynamic>>())
+          notificationFromRow(row, meId),
+      ]..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
     );
   }
+}
+
+AppNotification notificationFromRow(Map<String, dynamic> row, String userId) {
+  final readAt = row['read_at'] as String?;
+  return AppNotification(
+    id: row['id'] as String,
+    userId: userId,
+    outingId: row['outing_id'] as String,
+    kind: row['kind'] == 'cancelled'
+        ? NotificationKind.cancelled
+        : NotificationKind.invite,
+    createdAt: DateTime.parse(row['created_at'] as String).toLocal(),
+    readAt: readAt == null ? null : DateTime.parse(readAt).toLocal(),
+  );
 }
 
 Person personFromRow(Map<String, dynamic> row) => Person(

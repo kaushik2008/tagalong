@@ -79,6 +79,13 @@ abstract class Backend {
     required String major,
   });
   Future<void> setNotifyChannel(NotifyChannel channel);
+
+  /// Marks every unread notification of yours as read.
+  Future<void> markNotificationsRead();
+
+  /// set_push_token(): where to send this student's phone notifications.
+  /// Null when they sign out of the device.
+  Future<void> setPushToken(String? token);
   Future<void> startPhoneCheck(String phone);
   Future<void> confirmPhone(String phone, String code);
   Future<void> removePhone();

@@ -45,6 +45,10 @@ abstract final class AppIcons {
   static const repeat = AppIconData('repeat_16', 16, 1, -0.33, 14, 16.6667);
   static const search = AppIconData('search_18', 18, 1.25, 1.25, 15.5, 15.5);
   static const list = AppIconData('list_16', 16, 1, 3, 14, 10);
+
+  /// Not in the Figma file (it has no notifications screen). Drawn to match
+  /// the others: the same line-icon family, 2 px strokes, navy.
+  static const bell = AppIconData('bell_20', 20, 0, 0, 20, 20);
 }
 
 /// Draws an [AppIconData]. Leave [color] null to keep the color the icon has

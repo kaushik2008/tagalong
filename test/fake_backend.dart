@@ -16,8 +16,10 @@ Map<String, dynamic> loadFixture() =>
     jsonDecode(File('test/fixtures/what_maya_sees.json').readAsStringSync())
         as Map<String, dynamic>;
 
-/// A moment just after the fixture was generated.
-final fixtureNow = DateTime.utc(2026, 11, 27, 5, 53).toLocal();
+/// The moment the fixture was generated. Its outings were seeded relative to
+/// this, so tests use it as "now".
+final fixtureNow =
+    DateTime.parse(loadFixture()['generated_at'] as String).toLocal();
 
 /// Stands in for Supabase in tests. It serves [rows], records every call in
 /// [calls], and applies a few changes to [rows] the way the server would, so
@@ -92,6 +94,7 @@ class FakeBackend implements Backend {
       friendships: rows['friendships'] as List,
       blocks: rows['blocks'] as List,
       outings: _outings,
+      notifications: rows['notifications'] as List,
     );
   }
 
@@ -147,6 +150,30 @@ class FakeBackend implements Backend {
   @override
   Future<void> setNotifyChannel(NotifyChannel channel) async =>
       _did('set_notify_channel ${channel.name}');
+
+  @override
+  Future<void> markNotificationsRead() async {
+    _did('notifications read');
+    for (final n in rows['notifications'] as List) {
+      n['read_at'] ??= fixtureNow.toUtc().toIso8601String();
+    }
+  }
+
+  @override
+  Future<void> setPushToken(String? token) async =>
+      _did('set_push_token $token');
+
+  /// The server records an invitation for this student.
+  void someoneInvitesYou(String outingId) {
+    (rows['notifications'] as List).insert(0, {
+      'id': '00000000-0000-4000-8000-00000000beef',
+      'outing_id': outingId,
+      'kind': 'invite',
+      'read_at': null,
+      'created_at': fixtureNow.toUtc().toIso8601String(),
+    });
+    _remote.add(null);
+  }
 
   @override
   Future<void> startPhoneCheck(String phone) async =>
