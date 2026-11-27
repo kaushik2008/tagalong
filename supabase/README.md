@@ -117,7 +117,7 @@ CLI runs through `npx` with nothing to install.
    | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` | notify-outing | Free mode: texts are handed to the host's phone to send, calls become app notifications |
    | `TWILIO_VERIFY_SERVICE_SID` | verify-phone | Phone numbers can't be confirmed, so everyone stays on app notifications |
    | `TWILIO_WEBHOOK_URL` | twilio-inbound | Set it to the function's public URL, the same one you give Twilio |
-   | `FCM_SERVICE_ACCOUNT` | notify-outing | No push; app notifications still appear inside the app |
+   | `FCM_SERVICE_ACCOUNT` | notify-outing | No phone notifications; alerts still appear in the app's inbox. Its value is the whole service-account JSON file from Firebase; paste it in the dashboard under Edge Functions → Secrets |
    | `GOOGLE_PLACES_API_KEY` | places-search | "Where" is free text only |
 
    ```
@@ -137,7 +137,9 @@ Every call is in `lib/data/supabase_backend.dart`.
 | Decide what is in the feed and map, and in what order | `feed_outings` (tab, time window, categories, friends going and sort, in one query) | F4 |
 | Post, edit, cancel | `create_outing`, `update_outing`, `cancel_outing` | F2 |
 | Join, leave | `join_outing`, `leave_outing` | F5 |
-| Hear about changes live | Realtime on `outings` and `outing_members` | F5 |
+| Hear about changes live | Realtime on `outings`, `outing_members` and `notifications` | F5, F12 |
+| Show the inbox, mark it read | a read of `notifications`, and an update of `read_at` | F12 |
+| Register a phone for notifications | `set_push_token` | F12 |
 | Alert the people it was shared with | the `notify-outing` Edge Function | F12 |
 | Edit name, year, major | an update on the `profiles` view | F7 |
 | Profile counts | `profile_stats` | F7, F10 |
@@ -148,8 +150,7 @@ Every call is in `lib/data/supabase_backend.dart`.
 
 Written and tested in the database but not called by the app yet:
 `respond_join_request`, `claim_device_sms_targets`, `friend_status`,
-`mutual_friend_count`, `hosted_count`, `set_push_token` and the
-`places-search` Edge Function.
+`mutual_friend_count`, `hosted_count` and the `places-search` Edge Function.
 
 Each function's parameters are listed at the top of its definition in the
 migration files. Errors come back as a sentence the app can show as is

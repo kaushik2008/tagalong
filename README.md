@@ -50,6 +50,8 @@ joins a group the demo student isn't in yet.
 | Routes and which screens show the bottom nav | `lib/router.dart` |
 | What the app holds and how it stays in step with the server | `lib/data/repo.dart` |
 | A call to Supabase | `lib/data/supabase_backend.dart` — every one is in this file |
+| The notifications inbox | `lib/screens/notifications.dart` |
+| Phone notifications | `lib/services/push.dart` |
 | How rows from Supabase become outings, groups and people | `lib/data/snapshot.dart` |
 | A rule (who can see an outing, hard limits, invite codes) | `supabase/migrations/` (and `repo.dart` for demo mode) |
 | The demo people, groups and outings | `lib/data/seed.dart` (demo mode), `supabase/seed.sql` (database) |
@@ -81,16 +83,23 @@ student may see and rebuilds the screens when it changes.
 ## What works, and what doesn't yet
 
 Connected to Supabase: sign-in, profiles, the feed and map, posting, editing,
-cancelling, joining, groups, friends, blocking, reports and the notification
-preference.
+cancelling, joining, groups, friends, blocking, reports, the notification
+preference, and alerts.
+
+**Alerts:** when you share an outing with friends or a group, each person
+gets one notification. It appears in their inbox (the bell on the feed, at
+`/notifications`) within moments, with a gold dot until they open it. So does
+a cancellation of an outing they joined. This works everywhere, including the
+website. A notification on the phone's home screen is extra, and Android
+only; see below.
 
 Not there yet:
 
-- **Alerts:** the four Edge Functions are deployed. Posting an outing shared
-  with friends or a group calls `notify-outing`, which records one
-  notification per person. With no Twilio or Firebase secrets set, nothing is
-  texted, called or pushed, and the app has no inbox to show them yet.
+- **Texts and calls:** need Twilio secrets (see `supabase/README.md`).
   Free-mode texting from the host's phone is not built in the app.
+- **Phone notifications** work on Android only, and only after the Firebase
+  setup below. iPhone needs a Mac and Apple's developer program. On the web,
+  alerts are seen in the inbox.
 - **Phone confirmation** answers "isn't set up yet" until the Twilio Verify
   secrets are set, so everyone stays on app notifications.
 - **Place search** still suggests from the built-in list in
@@ -100,8 +109,39 @@ Not there yet:
 - **Sign-in on phones** opens Google in the browser and returns through
   `edu.berkeley.tagalong://login-callback`. This is set up but has not been
   run on a phone. The native Google account picker from the PRD is not built.
-- **Not built in the app:** an in-app notification inbox, "approve requests"
-  mode for hosts (the backend supports both), and chat (a stretch goal).
+- **Not built in the app:** "approve requests" mode for hosts (the backend
+  supports it), and chat (a stretch goal).
+
+## Phone notifications (Android)
+
+The app and the server are ready for these; what's missing is a Firebase
+project, which only you can create. Until then the app runs normally and
+alerts are seen in the inbox.
+
+1. **Create a Firebase project** at console.firebase.google.com (Google
+   Analytics isn't needed).
+2. **Add an Android app** to it with the package name
+   `edu.berkeley.tagalong.tagalong_app`. Download the `google-services.json`
+   it offers and save it as `android/app/google-services.json`. Skip the
+   console's "add the SDK" steps; that part is already done. The file is in
+   `.gitignore`.
+3. **Let the server send messages.** In the Firebase console, open Project
+   settings → Service accounts → Generate new private key. That downloads a
+   JSON file; keep it out of this folder, it is a secret. In the Supabase
+   dashboard, open Edge Functions → Secrets, add a secret named
+   `FCM_SERVICE_ACCOUNT`, and paste the whole contents of that file as its
+   value.
+4. **Run the app on Android**, on a phone or an emulator that has Google
+   Play: pick the device in VS Code and press F5 with the "TagAlong"
+   configuration. Sign in, and allow notifications when asked.
+5. **Try it.** Have someone else share an outing with a group you are both
+   in (the host is never notified of their own outing). With the app in the
+   background, the notification appears on the phone; tapping it opens the
+   outing. With the app open, the bell on the feed lights up instead.
+
+How it works: `lib/services/push.dart` registers the phone with Firebase and
+saves its address on your account; the `notify-outing` function sends to that
+address when an outing is shared with you.
 
 ## Deploy the web build
 

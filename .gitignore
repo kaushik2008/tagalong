@@ -56,3 +56,6 @@ supabase/.temp/
 
 .vercel
 .env*
+
+# Firebase configuration for Android (downloaded from the Firebase console)
+android/app/google-services.json

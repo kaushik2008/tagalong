@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +10,7 @@ import 'data/repo.dart';
 import 'data/repo_scope.dart';
 import 'data/supabase_backend.dart';
 import 'router.dart';
+import 'services/push.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -43,6 +46,16 @@ class TagAlongApp extends StatefulWidget {
 class _TagAlongAppState extends State<TagAlongApp> {
   late final GoRouter _router = createRouter(widget.repo);
   final _filters = FeedFilters();
+
+  @override
+  void initState() {
+    super.initState();
+    // Phone notifications (Android). Tapping one opens its outing.
+    unawaited(PushService.start(
+      repo: widget.repo,
+      openOuting: (id) => _router.push('/outings/$id'),
+    ));
+  }
 
   @override
   void dispose() {

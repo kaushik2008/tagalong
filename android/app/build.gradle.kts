@@ -4,6 +4,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Phone notifications use Firebase, which is configured by a file you
+// download from the Firebase console: android/app/google-services.json.
+// Until that file is there, the app builds and runs without notifications.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "edu.berkeley.tagalong.tagalong_app"
     compileSdk = flutter.compileSdkVersion
