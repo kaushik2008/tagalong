@@ -12,6 +12,7 @@ import '../widgets/outing_card.dart';
 import '../widgets/outing_map.dart';
 import '../widgets/pick_chip.dart';
 import '../widgets/stamp.dart';
+import '../widgets/wide.dart';
 import 'feed.dart';
 
 /// 10 Map  ·  /map
@@ -28,6 +29,10 @@ class _MapScreenState extends State<MapScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The website on a laptop shows the list and the map side by side on
+    // the feed, so this address shows that.
+    if (Wide.of(context)) return const FeedScreen();
+
     final repo = RepoScope.of(context);
     final filters = FiltersScope.of(context);
     final outings = repo.feed(

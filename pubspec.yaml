@@ -25,6 +25,7 @@ dependencies:
   firebase_messaging: ^17.1.0
   geolocator: ^14.1.2 # device or browser location, for "Nearest first"
   url_launcher: ^6.3.3 # opens Messages for free-mode texting
+  image_picker: ^1.2.4 # choosing a profile photo (lib/services/photo_picker.dart)
 dev_dependencies:
   flutter_test:
     sdk: flutter

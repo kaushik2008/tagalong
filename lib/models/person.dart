@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+
+import 'social.dart';
+
 class Person {
   Person({
     required this.id,
@@ -5,13 +9,27 @@ class Person {
     this.year = '',
     this.major = '',
     this.email = '',
-  });
+    this.photoPath,
+    this.photoBytes,
+    Map<SocialNetwork, String>? socials,
+  }) : socials = socials ?? {};
 
   final String id;
   String name;
   String year; // e.g. "2nd year"
   String major;
   String email;
+
+  /// Where their photo is kept on the server: their id, a slash and a file
+  /// name, inside the avatars bucket. Null means they have none, and their
+  /// initials are shown.
+  String? photoPath;
+
+  /// Demo mode only (nothing is uploaded there): the picked photo itself.
+  Uint8List? photoBytes;
+
+  /// The handles they chose to show. Empty when they added none.
+  Map<SocialNetwork, String> socials;
 
   String get firstName => name.split(' ').first;
 

@@ -13,6 +13,7 @@ import '../widgets/list_row.dart';
 import '../widgets/outing_card.dart';
 import '../widgets/page.dart';
 import '../widgets/sheets.dart';
+import '../widgets/wide.dart';
 import 'outing_detail.dart';
 
 /// 07 Group page  ·  /groups/:id
@@ -83,57 +84,63 @@ class GroupPageScreen extends StatelessWidget {
           title: g.name,
           action: TextAction('Leave', onPressed: leave),
         ),
-        Text(
-          plural(g.memberCount, 'member') + (admin ? ' · You\'re an admin' : ''),
-          style: AppText.small,
+        Aside(
+          child: Text(
+            plural(g.memberCount, 'member') +
+                (admin ? ' · You\'re an admin' : ''),
+            style: AppText.small,
+          ),
         ),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: stampDecoration(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(AppText.caps('Invite code'), style: AppText.label),
-              const SizedBox(height: 10),
-              SelectableText(g.inviteCode, style: AppText.code),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  AppButton.smallPrimary('Copy invite link',
-                      onPressed: copyLink),
-                  if (admin)
-                    AppButton.smallSecondary('Reset code',
-                        onPressed: resetCode),
-                ],
-              ),
-            ],
+        Aside(
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: stampDecoration(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(AppText.caps('Invite code'), style: AppText.label),
+                const SizedBox(height: 10),
+                SelectableText(g.inviteCode, style: AppText.code),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    AppButton.smallPrimary('Copy invite link',
+                        onPressed: copyLink),
+                    if (admin)
+                      AppButton.smallSecondary('Reset code',
+                          onPressed: resetCode),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
         Text('Upcoming in this group', style: AppText.section),
         if (outings.isEmpty)
           const EmptyNote('Nothing yet. Post an outing and pick this group '
               'under "Who sees it".'),
-        for (final o in outings) OutingCardView(o),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => _showMembers(context, g),
-          child: Row(
-            children: [
-              AvatarStack(
-                  [for (final id in shownMembers) repo.person(id).initials]),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  more > 0
-                      ? '+${plural(more, 'member')}'
-                      : 'See ${plural(g.memberCount, 'member')}',
-                  style: AppText.small.copyWith(fontWeight: FontWeight.w500),
+        Tiles([for (final o in outings) OutingCardView(o)], maxColumns: 2),
+        Aside(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _showMembers(context, g),
+            child: Row(
+              children: [
+                AvatarStack([for (final id in shownMembers) repo.person(id)]),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    more > 0
+                        ? '+${plural(more, 'member')}'
+                        : 'See ${plural(g.memberCount, 'member')}',
+                    style: AppText.small.copyWith(fontWeight: FontWeight.w500),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ],
@@ -155,7 +162,7 @@ void _showMembers(BuildContext context, Group group) {
       return [
         for (final id in g.memberIds)
           ListRow(
-            initials: repo.person(id).initials,
+            person: repo.person(id),
             title: repo.person(id).name,
             subtitle: g.isAdmin(id) ? 'Admin' : repo.person(id).yearAndMajor,
             trailing: id == repo.meId

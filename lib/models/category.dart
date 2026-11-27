@@ -26,8 +26,7 @@ enum NotifyChannel {
 
 /// Feed time filters (F4).
 enum TimeFilter {
-  now('Now'),
-  tonight('Tonight'),
+  today('Today'),
   tomorrow('Tomorrow'),
   weekend('This weekend');
 

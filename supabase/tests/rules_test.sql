@@ -183,6 +183,95 @@ begin
   perform tests.act_as_owner();
 end $$;
 
+-- Photo and social handles: optional, your own choice, and never a way to
+-- point at somewhere else.
+do $$
+declare
+  v_count integer;
+  v_mine text := tests.id('maya') || '/1764200000000.jpg';
+begin
+  perform tests.act_as('maya');
+  assert (select socials from public.profiles where id = tests.id('maya')) = '{}'::jsonb,
+    'no handles until you add some';
+
+  -- Any of the seven, in any combination.
+  update public.profiles
+  set socials = '{"instagram": "maya.r", "x": "maya_r", "other": "maya.dev"}'
+  where id = tests.id('maya');
+  update public.profiles
+  set socials = '{"linkedin": "maya-r-1a2b", "tiktok": "maya.r", "threads": "maya.r",
+                  "facebook": "maya.r.99"}'
+  where id = tests.id('maya');
+
+  perform tests.fails(
+    $q$ update public.profiles set socials = '{"myspace": "maya"}'
+        where id = tests.id('maya') $q$, '%socials_are_known_handles%');
+  perform tests.fails(
+    $q$ update public.profiles set socials = '{"instagram": "https://example.com/maya"}'
+        where id = tests.id('maya') $q$, '%socials_are_known_handles%');
+  perform tests.fails(
+    $q$ update public.profiles set socials = '{"instagram": ""}'
+        where id = tests.id('maya') $q$, '%socials_are_known_handles%');
+  perform tests.fails(
+    $q$ update public.profiles set socials = '{"x": 7}'
+        where id = tests.id('maya') $q$, '%socials_are_known_handles%');
+  perform tests.fails(
+    $q$ update public.profiles set socials = '["instagram"]'
+        where id = tests.id('maya') $q$, '%socials_are_known_handles%');
+  perform tests.fails(
+    format($q$ update public.profiles set socials = jsonb_build_object('other', %L)
+               where id = tests.id('maya') $q$, repeat('a', 101)),
+    '%socials_are_known_handles%');
+
+  -- A photo is a file in your own folder; not someone else's, not a link.
+  update public.profiles set photo_path = v_mine where id = tests.id('maya');
+  perform tests.fails(
+    format($q$ update public.profiles set photo_path = %L where id = tests.id('maya') $q$,
+           tests.id('jordan') || '/1.jpg'),
+    '%photo_is_in_your_own_folder%');
+  perform tests.fails(
+    $q$ update public.profiles set photo_path = 'https://example.com/a.jpg'
+        where id = tests.id('maya') $q$, '%photo_is_in_your_own_folder%');
+  perform tests.fails(
+    format($q$ update public.profiles set photo_path = %L where id = tests.id('maya') $q$,
+           tests.id('maya') || '/../' || tests.id('jordan') || '/1.jpg'),
+    '%photo_is_in_your_own_folder%');
+
+  -- The files themselves: only into your own folder of the avatars bucket.
+  insert into storage.objects (bucket_id, name) values ('avatars', v_mine);
+  perform tests.fails(
+    format($q$ insert into storage.objects (bucket_id, name) values ('avatars', %L) $q$,
+           tests.id('jordan') || '/1.jpg'),
+    '%row-level security%');
+  assert (select count(*) from storage.objects
+          where bucket_id = 'avatars' and name = v_mine) = 1, 'you can list your own files';
+
+  -- Everyone sees them on your profile; nobody else can change them.
+  perform tests.act_as('jordan');
+  assert (select photo_path from public.profiles where id = tests.id('maya')) = v_mine;
+  assert (select socials ->> 'tiktok' from public.profiles where id = tests.id('maya')) = 'maya.r';
+  update public.profiles set socials = '{"x": "hacked"}', photo_path = null
+  where id = tests.id('maya');
+  get diagnostics v_count = row_count;
+  assert v_count = 0, 'you cannot change someone else''s photo or handles';
+  assert (select count(*) from storage.objects
+          where bucket_id = 'avatars' and name = v_mine) = 0,
+    'another student cannot list (or delete) your files';
+
+  -- And you can take both away again.
+  perform tests.act_as('maya');
+  update public.profiles set socials = '{}', photo_path = null where id = tests.id('maya');
+  assert (public.get_my_profile()).socials = '{}'::jsonb;
+
+  perform tests.act_as_owner();
+  assert (select count(*) from pg_policies
+          where schemaname = 'storage' and tablename = 'objects'
+            and policyname like 'Students %photo%') = 3,
+    'add, list and delete, each limited to your own folder';
+  assert (select public and file_size_limit = 2097152 from storage.buckets
+          where id = 'avatars'), 'photos are small and fetched by address';
+end $$;
+
 -- Signed-out visitors can do nothing.
 do $$
 begin
@@ -623,6 +712,23 @@ begin
   assert (select (f ->> 'distance_miles')::numeric between 30 and 50
           from public.feed_outings(p_lat => 37.8696, p_lng => -122.2590) f
           where (f ->> 'id')::uuid = tests.made('far trip')), 'Berkeley to San Jose is about 40 miles';
+
+  -- What has already started goes after everything still to come, whichever
+  -- sort is on: here the near one started 10 minutes ago.
+  perform tests.act_as_owner();
+  update public.outings set starts_at = now() - interval '10 minutes'
+  where id = tests.made('near study');
+  perform tests.act_as('sam');
+  select array_agg((f ->> 'id')::uuid) into v_ids
+  from public.feed_outings() f
+  where (f ->> 'host_id')::uuid = tests.id('dev');
+  assert v_ids = array[tests.made('far trip'), tests.made('near study')],
+    'started outings go last when soonest first';
+  select array_agg((f ->> 'id')::uuid) into v_ids
+  from public.feed_outings(p_sort => 'nearest', p_lat => 37.8696, p_lng => -122.2590) f
+  where (f ->> 'host_id')::uuid = tests.id('dev');
+  assert v_ids = array[tests.made('far trip'), tests.made('near study')],
+    'started outings go last when nearest first too';
 
   -- Outings drop out of the feed 2 hours after they start.
   perform tests.act_as_owner();

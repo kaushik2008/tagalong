@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/person.dart';
 import '../theme.dart';
 import 'avatar.dart';
 import 'stamp.dart';
@@ -9,15 +10,20 @@ import 'stamp.dart';
 class ListRow extends StatelessWidget {
   const ListRow({
     super.key,
-    required this.initials,
+    this.initials,
+    this.person,
     required this.title,
     required this.subtitle,
     this.trailing,
     this.onTap,
     this.onTrailingTap,
-  });
+  }) : assert(initials != null || person != null);
 
-  final String initials;
+  /// Letters for the tile on the left (a group's short name).
+  final String? initials;
+
+  /// For a row about a student: their photo, or their initials.
+  final Person? person;
   final String title;
   final String subtitle;
 
@@ -52,7 +58,10 @@ class ListRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
-          Avatar(initials, size: 40),
+          if (person != null)
+            PersonAvatar(person!, size: 40)
+          else
+            Avatar(initials!, size: 40),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

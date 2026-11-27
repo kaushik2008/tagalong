@@ -19,6 +19,7 @@ import '../widgets/pick_chip.dart';
 import '../widgets/request_card.dart';
 import '../widgets/sheets.dart';
 import '../widgets/stamp.dart';
+import '../widgets/wide.dart';
 
 /// Where a person's row leads: your own profile tab, or theirs.
 String profilePath(Repo repo, String personId) =>
@@ -103,7 +104,7 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
             return [
               for (final id in now.memberIds)
                 ListRow(
-                  initials: live.person(id).initials,
+                  person: live.person(id),
                   title: live.person(id).name,
                   subtitle: id == now.hostId ? 'Host' : live.personSubtitle(id),
                   trailing: friendWord(live, id),
@@ -154,47 +155,55 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
       );
     }
 
-    return AppPage(
-      gap: 14,
-      bottomBar: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          border: Border(top: appBorderSide),
-        ),
-        padding: EdgeInsets.fromLTRB(
-            20, 14, 24, 28 + MediaQuery.paddingOf(context).bottom * 0.5),
-        child: Row(
+    final wide = Wide.of(context);
+    // How many spots are left, beside the Join button. Pinned to the
+    // bottom on a phone; a card in the side column when the website is
+    // wide.
+    final joinRow = Row(
+      children: [
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(spots,
-                    style: AppText.section.copyWith(color: AppColors.secondary)),
-                const SizedBox(height: 2),
-                if (isHost)
-                  Text('You\'re hosting', style: AppText.caption)
-                else if (asked)
-                  Text('Waiting for ${host.firstName}', style: AppText.caption)
-                else
-                  TextAction(
-                    'Report',
-                    style: AppText.caption,
-                    onPressed: () => showReportSheet(context, outingId: o.id),
-                  ),
-              ],
-            ),
-            const SizedBox(width: 16),
-            Expanded(child: action),
+            Text(spots,
+                style: AppText.section.copyWith(color: AppColors.secondary)),
+            const SizedBox(height: 2),
+            if (isHost)
+              Text('You\'re hosting', style: AppText.caption)
+            else if (asked)
+              Text('Waiting for ${host.firstName}', style: AppText.caption)
+            else
+              TextAction(
+                'Report',
+                style: AppText.caption,
+                onPressed: () => showReportSheet(context, outingId: o.id),
+              ),
           ],
         ),
-      ),
+        const SizedBox(width: 16),
+        Expanded(child: action),
+      ],
+    );
+
+    return AppPage(
+      gap: 14,
+      bottomBar: wide
+          ? null
+          : Container(
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(top: appBorderSide),
+              ),
+              padding: EdgeInsets.fromLTRB(20, 14, 24,
+                  28 + MediaQuery.paddingOf(context).bottom * 0.5),
+              child: joinRow,
+            ),
       children: [
         TopBar(
           title: 'Outing',
           action: TextAction('Share', onPressed: share),
         ),
-        MapPreview(lat: o.lat, lng: o.lng),
+        MapPreview(lat: o.lat, lng: o.lng, height: wide ? 240 : 130),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -229,7 +238,7 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
           ),
         ),
         ListRow(
-          initials: host.initials,
+          person: host,
           title: 'Hosted by ${host.shortName}',
           subtitle: [
             '${plural(repo.hostedCount(host.id), 'outing')} hosted',
@@ -285,44 +294,53 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
                   () => repo.respondJoinRequest(o.id, id, accept: false)),
             ),
         ],
-        HighlightCard(
-          onTap: showAttendees,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                o.hardLimit
-                    ? 'Who\'s going · ${o.goingCount} of ${o.expectedSize}'
-                    : 'Who\'s going · ${o.goingCount}',
-                style: AppText.section.copyWith(color: AppColors.onSecondary),
-              ),
-              const SizedBox(height: 12),
-              // How full it is, against the size the host expects.
-              ProgressBar(o.goingCount / o.expectedSize),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  AvatarStack(
-                    [
-                      for (final id in o.memberIds.take(5))
-                        repo.person(id).initials,
-                    ],
-                    size: 40,
-                    overlap: 10,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      friendsGoing > 0
-                          ? '${plural(friendsGoing, 'friend')} going'
-                          : 'See everyone',
-                      style: AppText.small
-                          .copyWith(color: AppColors.onSecondaryMuted),
+        if (wide)
+          Aside(
+            child: Container(
+              decoration: stampDecoration(),
+              padding: const EdgeInsets.all(16),
+              child: joinRow,
+            ),
+          ),
+        Aside(
+          child: HighlightCard(
+            onTap: showAttendees,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  o.hardLimit
+                      ? 'Who\'s going · ${o.goingCount} of ${o.expectedSize}'
+                      : 'Who\'s going · ${o.goingCount}',
+                  style: AppText.section.copyWith(color: AppColors.onSecondary),
+                ),
+                const SizedBox(height: 12),
+                // How full it is, against the size the host expects.
+                ProgressBar(o.goingCount / o.expectedSize),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    AvatarStack(
+                      [
+                        for (final id in o.memberIds.take(5)) repo.person(id),
+                      ],
+                      size: 40,
+                      overlap: 10,
                     ),
-                  ),
-                ],
-              ),
-            ],
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        friendsGoing > 0
+                            ? '${plural(friendsGoing, 'friend')} going'
+                            : 'See everyone',
+                        style: AppText.small
+                            .copyWith(color: AppColors.onSecondaryMuted),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ],

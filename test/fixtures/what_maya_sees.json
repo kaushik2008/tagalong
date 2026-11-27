@@ -6,8 +6,13 @@
   "email": "tagalong.demo.maya@berkeley.edu",
   "major": "Data Science",
   "phone": null,
+  "socials": {
+   "linkedin": "tagalong-demo-maya",
+   "instagram": "tagalong.demo.maya"
+  },
   "avatar_url": null,
-  "created_at": "2026-11-27T18:38:45.976+00:00",
+  "created_at": "2026-11-27T21:13:32.292+00:00",
+  "photo_path": null,
   "push_token": null,
   "sms_opt_in_at": null,
   "notify_channel": "app",
@@ -18,120 +23,149 @@
    "id": "40e16329-ce47-9492-400b-a45fa0277198",
    "name": "Alex Nguyen",
    "year": "1st year",
-   "major": "EECS"
+   "major": "EECS",
+   "socials": {},
+   "photo_path": null
   },
   {
    "id": "388869c0-9f1b-debe-702a-ddaec2f7ec6e",
    "name": "Dev Patel",
    "year": "1st year",
-   "major": "Computer Science"
+   "major": "Computer Science",
+   "socials": {},
+   "photo_path": null
   },
   {
    "id": "be273d2c-37c8-c558-87ec-9969c4d9c96e",
    "name": "Elena Park",
    "year": "3rd year",
-   "major": "Architecture"
+   "major": "Architecture",
+   "socials": {},
+   "photo_path": null
   },
   {
    "id": "1bbf9a70-9308-b260-dda7-0e0dc94f0d4d",
    "name": "Jordan Lee",
    "year": "2nd year",
-   "major": "Economics"
+   "major": "Economics",
+   "socials": {
+    "x": "tagalong_jordan",
+    "other": "Discord: jordan.tagalong",
+    "instagram": "tagalong.demo.jordan"
+   },
+   "photo_path": null
   },
   {
    "id": "7e8912b6-7a0b-ccab-cc55-502667ff28b0",
    "name": "Liam Okafor",
    "year": "2nd year",
-   "major": "Physics"
+   "major": "Physics",
+   "socials": {},
+   "photo_path": null
   },
   {
    "id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
    "name": "Maya Rodriguez",
    "year": "2nd year",
-   "major": "Data Science"
+   "major": "Data Science",
+   "socials": {
+    "linkedin": "tagalong-demo-maya",
+    "instagram": "tagalong.demo.maya"
+   },
+   "photo_path": null
   },
   {
    "id": "fa58cf2c-893f-8c93-1f8f-3849d91fcb63",
    "name": "Noah Chen",
    "year": "2nd year",
-   "major": "Mechanical Engineering"
+   "major": "Mechanical Engineering",
+   "socials": {},
+   "photo_path": null
   },
   {
    "id": "887e705e-53b7-4237-e2c1-9070cbf5d794",
    "name": "Priya Shah",
    "year": "1st year",
-   "major": "Bioengineering"
+   "major": "Bioengineering",
+   "socials": {
+    "tiktok": "tagalong.demo.priya"
+   },
+   "photo_path": null
   },
   {
    "id": "b907f3af-93c2-ba82-724f-cd005a3bf197",
    "name": "Sam Kim",
    "year": "1st year",
-   "major": "Cognitive Science"
+   "major": "Cognitive Science",
+   "socials": {},
+   "photo_path": null
   },
   {
    "id": "a0db3c0c-512e-dca9-48e3-48b60a8e006a",
    "name": "Zoe Martinez",
    "year": "1st year",
-   "major": "Political Science"
+   "major": "Political Science",
+   "socials": {},
+   "photo_path": null
   }
  ],
  "groups": [
   {
-   "id": "6a3edef1-bed0-47f3-af00-2bc24d205e63",
+   "id": "ebb1f5e7-b8b1-47b1-b408-90392e41eb40",
    "name": "Showcase",
    "invite_code": "SHOW26",
    "group_members": [
     {
      "role": "admin",
      "user_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "role": "member",
      "user_id": "1bbf9a70-9308-b260-dda7-0e0dc94f0d4d",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     }
    ]
   },
   {
-   "id": "ea43989f-758c-4b89-a86d-20344cab3ae1",
+   "id": "7d28f507-0046-4e99-a203-ceffe7795426",
    "name": "Unit 2, Floor 4",
    "invite_code": "K7PQ2X",
    "group_members": [
     {
      "role": "admin",
      "user_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "role": "member",
      "user_id": "1bbf9a70-9308-b260-dda7-0e0dc94f0d4d",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "role": "member",
      "user_id": "887e705e-53b7-4237-e2c1-9070cbf5d794",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "role": "member",
      "user_id": "40e16329-ce47-9492-400b-a45fa0277198",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "role": "member",
      "user_id": "b907f3af-93c2-ba82-724f-cd005a3bf197",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "role": "member",
      "user_id": "a0db3c0c-512e-dca9-48e3-48b60a8e006a",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "role": "member",
      "user_id": "7e8912b6-7a0b-ccab-cc55-502667ff28b0",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     }
    ]
   }
@@ -165,7 +199,7 @@
  ],
  "outings": [
   {
-   "id": "29044373-9ba8-47e4-8f79-62c8f28e6c9a",
+   "id": "92f4868b-5d66-4a8a-afbf-0882101e21a4",
    "lat": 37.869,
    "lng": -122.2678,
    "what": "Target run on Shattuck",
@@ -175,7 +209,7 @@
    "is_public": true,
    "series_id": null,
    "starts_at": "2026-11-28T02:30:00+00:00",
-   "created_at": "2026-11-27T18:38:45.976+00:00",
+   "created_at": "2026-11-27T21:13:32.292+00:00",
    "hard_limit": true,
    "place_name": "Target Berkeley Central",
    "repeat_days": [],
@@ -187,12 +221,12 @@
     {
      "status": "joined",
      "user_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
-     "joined_at": "2026-11-27T17:38:45.976+00:00"
+     "joined_at": "2026-11-27T20:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "b907f3af-93c2-ba82-724f-cd005a3bf197",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     }
    ],
    "outing_recipients": [],
@@ -200,7 +234,7 @@
    "share_with_friends": false
   },
   {
-   "id": "0e282ae5-c2e9-4ce3-81fd-bbdf956f7900",
+   "id": "1bd406c7-9bbf-44a0-8e44-f037b59f6531",
    "lat": 37.8672,
    "lng": -122.2565,
    "what": "Dinner at Crossroads",
@@ -210,7 +244,7 @@
    "is_public": true,
    "series_id": null,
    "starts_at": "2026-11-28T03:00:00+00:00",
-   "created_at": "2026-11-27T18:38:45.976+00:00",
+   "created_at": "2026-11-27T21:13:32.292+00:00",
    "hard_limit": false,
    "place_name": "Crossroads Dining Commons",
    "repeat_days": [],
@@ -222,12 +256,12 @@
     {
      "status": "joined",
      "user_id": "be273d2c-37c8-c558-87ec-9969c4d9c96e",
-     "joined_at": "2026-11-27T17:38:45.976+00:00"
+     "joined_at": "2026-11-27T20:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "a0db3c0c-512e-dca9-48e3-48b60a8e006a",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     }
    ],
    "outing_recipients": [],
@@ -235,7 +269,7 @@
    "share_with_friends": false
   },
   {
-   "id": "83442e90-4e96-4882-860b-72de7cc55044",
+   "id": "76c685a7-07c4-4a96-a952-3f81de9f97a5",
    "lat": 37.8726,
    "lng": -122.2607,
    "what": "CS 61A midterm review",
@@ -245,7 +279,7 @@
    "is_public": true,
    "series_id": null,
    "starts_at": "2026-11-28T03:30:00+00:00",
-   "created_at": "2026-11-27T18:38:45.976+00:00",
+   "created_at": "2026-11-27T21:13:32.292+00:00",
    "hard_limit": false,
    "place_name": "Moffitt Library",
    "repeat_days": [],
@@ -257,17 +291,17 @@
     {
      "status": "joined",
      "user_id": "388869c0-9f1b-debe-702a-ddaec2f7ec6e",
-     "joined_at": "2026-11-27T17:38:45.976+00:00"
+     "joined_at": "2026-11-27T20:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "b907f3af-93c2-ba82-724f-cd005a3bf197",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "40e16329-ce47-9492-400b-a45fa0277198",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     }
    ],
    "outing_recipients": [],
@@ -275,7 +309,7 @@
    "share_with_friends": false
   },
   {
-   "id": "c8877a81-8a80-4c28-9d00-2893fc0d5ae3",
+   "id": "d91f4064-37d5-4664-84dc-0dd5645192d2",
    "lat": 37.8455,
    "lng": -122.252,
    "what": "Late-night ramen run",
@@ -285,14 +319,14 @@
    "is_public": false,
    "series_id": null,
    "starts_at": "2026-11-28T07:00:00+00:00",
-   "created_at": "2026-11-27T18:38:45.976+00:00",
+   "created_at": "2026-11-27T21:13:32.292+00:00",
    "hard_limit": false,
    "place_name": "Ramen Shop",
    "repeat_days": [],
    "expected_size": 8,
    "outing_groups": [
     {
-     "group_id": "ea43989f-758c-4b89-a86d-20344cab3ae1"
+     "group_id": "7d28f507-0046-4e99-a203-ceffe7795426"
     }
    ],
    "place_address": "5812 College Ave, Oakland",
@@ -301,27 +335,27 @@
     {
      "status": "joined",
      "user_id": "1bbf9a70-9308-b260-dda7-0e0dc94f0d4d",
-     "joined_at": "2026-11-27T17:38:45.976+00:00"
+     "joined_at": "2026-11-27T20:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "887e705e-53b7-4237-e2c1-9070cbf5d794",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "b907f3af-93c2-ba82-724f-cd005a3bf197",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "40e16329-ce47-9492-400b-a45fa0277198",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     }
    ],
    "outing_recipients": [],
@@ -329,7 +363,7 @@
    "share_with_friends": false
   },
   {
-   "id": "aaec676c-11fd-4cd3-a829-22e32b2bed9e",
+   "id": "f7cc73a6-7ee5-4509-9f3e-38cd56110b9d",
    "lat": 37.8659,
    "lng": -122.2548,
    "what": "South Bay trip to Santana Row",
@@ -339,7 +373,7 @@
    "is_public": true,
    "series_id": null,
    "starts_at": "2026-11-28T18:00:00+00:00",
-   "created_at": "2026-11-27T18:38:45.976+00:00",
+   "created_at": "2026-11-27T21:13:32.292+00:00",
    "hard_limit": true,
    "place_name": "Leaving from Unit 2",
    "repeat_days": [],
@@ -351,17 +385,17 @@
     {
      "status": "joined",
      "user_id": "1bbf9a70-9308-b260-dda7-0e0dc94f0d4d",
-     "joined_at": "2026-11-27T17:38:45.976+00:00"
+     "joined_at": "2026-11-27T20:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "be273d2c-37c8-c558-87ec-9969c4d9c96e",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "fa58cf2c-893f-8c93-1f8f-3849d91fcb63",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     }
    ],
    "outing_recipients": [],
@@ -369,7 +403,7 @@
    "share_with_friends": false
   },
   {
-   "id": "86187548-19cf-49fa-a477-881d0d8dc325",
+   "id": "fbdc6a78-3679-45f3-b78b-45210999c2c7",
    "lat": 37.8747,
    "lng": -122.2484,
    "what": "Fire trails sunset hike",
@@ -379,7 +413,7 @@
    "is_public": true,
    "series_id": null,
    "starts_at": "2026-11-29T01:00:00+00:00",
-   "created_at": "2026-11-27T18:38:45.976+00:00",
+   "created_at": "2026-11-27T21:13:32.292+00:00",
    "hard_limit": false,
    "place_name": "Big C Trailhead",
    "repeat_days": [],
@@ -391,17 +425,17 @@
     {
      "status": "joined",
      "user_id": "a0db3c0c-512e-dca9-48e3-48b60a8e006a",
-     "joined_at": "2026-11-27T17:38:45.976+00:00"
+     "joined_at": "2026-11-27T20:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "7e8912b6-7a0b-ccab-cc55-502667ff28b0",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "887e705e-53b7-4237-e2c1-9070cbf5d794",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     }
    ],
    "outing_recipients": [],
@@ -409,7 +443,7 @@
    "share_with_friends": false
   },
   {
-   "id": "d71aeb95-f090-4494-94bb-3ab423288d41",
+   "id": "0168bcc9-216a-4e2a-8ae6-cf7f80b84513",
    "lat": 37.88,
    "lng": -122.2695,
    "what": "Pizza at Cheese Board",
@@ -419,7 +453,7 @@
    "is_public": true,
    "series_id": null,
    "starts_at": "2026-11-29T02:00:00+00:00",
-   "created_at": "2026-11-27T18:38:45.976+00:00",
+   "created_at": "2026-11-27T21:13:32.292+00:00",
    "hard_limit": false,
    "place_name": "Cheese Board Pizza",
    "repeat_days": [],
@@ -431,17 +465,17 @@
     {
      "status": "joined",
      "user_id": "fa58cf2c-893f-8c93-1f8f-3849d91fcb63",
-     "joined_at": "2026-11-27T17:38:45.976+00:00"
+     "joined_at": "2026-11-27T20:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "be273d2c-37c8-c558-87ec-9969c4d9c96e",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
-     "joined_at": "2026-11-27T18:38:46.053+00:00"
+     "joined_at": "2026-11-27T21:13:32.388+00:00"
     }
    ],
    "outing_recipients": [],
@@ -449,7 +483,7 @@
    "share_with_friends": false
   },
   {
-   "id": "7fead121-8bad-4a9a-8392-5c2157b55201",
+   "id": "85a0672f-98d4-4ee4-aaa2-dda0bcec6a2c",
    "lat": 37.8747,
    "lng": -122.2686,
    "what": "Board games at Victory Point",
@@ -459,7 +493,7 @@
    "is_public": true,
    "series_id": null,
    "starts_at": "2026-11-29T03:00:00+00:00",
-   "created_at": "2026-11-27T18:38:45.976+00:00",
+   "created_at": "2026-11-27T21:13:32.292+00:00",
    "hard_limit": true,
    "place_name": "Victory Point Cafe",
    "repeat_days": [],
@@ -471,22 +505,22 @@
     {
      "status": "joined",
      "user_id": "40e16329-ce47-9492-400b-a45fa0277198",
-     "joined_at": "2026-11-27T17:38:45.976+00:00"
+     "joined_at": "2026-11-27T20:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "7e8912b6-7a0b-ccab-cc55-502667ff28b0",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "a0db3c0c-512e-dca9-48e3-48b60a8e006a",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "b907f3af-93c2-ba82-724f-cd005a3bf197",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     }
    ],
    "outing_recipients": [],
@@ -494,7 +528,7 @@
    "share_with_friends": false
   },
   {
-   "id": "2bafb973-6829-4823-9d03-80f276c0c03b",
+   "id": "ab3e357a-58a6-4ad5-b26c-9854b2fb3ede",
    "lat": 37.8733,
    "lng": -122.259,
    "what": "Movie night on the Glade",
@@ -504,7 +538,7 @@
    "is_public": true,
    "series_id": null,
    "starts_at": "2026-11-29T04:00:00+00:00",
-   "created_at": "2026-11-27T18:38:45.976+00:00",
+   "created_at": "2026-11-27T21:13:32.292+00:00",
    "hard_limit": false,
    "place_name": "Memorial Glade",
    "repeat_days": [],
@@ -516,27 +550,27 @@
     {
      "status": "joined",
      "user_id": "388869c0-9f1b-debe-702a-ddaec2f7ec6e",
-     "joined_at": "2026-11-27T17:38:45.976+00:00"
+     "joined_at": "2026-11-27T20:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "40e16329-ce47-9492-400b-a45fa0277198",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "b907f3af-93c2-ba82-724f-cd005a3bf197",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "a0db3c0c-512e-dca9-48e3-48b60a8e006a",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "fa58cf2c-893f-8c93-1f8f-3849d91fcb63",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     }
    ],
    "outing_recipients": [],
@@ -544,7 +578,7 @@
    "share_with_friends": false
   },
   {
-   "id": "67badd5b-ce25-4028-a967-db6ba87a0f8d",
+   "id": "278ce94c-9dbf-4571-b645-7b94d195ce3c",
    "lat": 37.8573,
    "lng": -122.2672,
    "what": "Berkeley Bowl produce run",
@@ -554,7 +588,7 @@
    "is_public": true,
    "series_id": null,
    "starts_at": "2026-11-29T21:00:00+00:00",
-   "created_at": "2026-11-27T18:38:45.976+00:00",
+   "created_at": "2026-11-27T21:13:32.292+00:00",
    "hard_limit": true,
    "place_name": "Berkeley Bowl",
    "repeat_days": [],
@@ -566,7 +600,7 @@
     {
      "status": "joined",
      "user_id": "b907f3af-93c2-ba82-724f-cd005a3bf197",
-     "joined_at": "2026-11-27T17:38:45.976+00:00"
+     "joined_at": "2026-11-27T20:13:32.292+00:00"
     }
    ],
    "outing_recipients": [],
@@ -574,7 +608,7 @@
    "share_with_friends": false
   },
   {
-   "id": "60b25f69-a6a5-47fb-8318-8924ede7f3f4",
+   "id": "22ea438b-0a76-48d6-b8c0-a7cf201c73dc",
    "lat": 37.8726,
    "lng": -122.2607,
    "what": "Data 8 study session",
@@ -584,7 +618,7 @@
    "is_public": true,
    "series_id": null,
    "starts_at": "2026-11-29T22:00:00+00:00",
-   "created_at": "2026-11-27T18:38:45.976+00:00",
+   "created_at": "2026-11-27T21:13:32.292+00:00",
    "hard_limit": true,
    "place_name": "Moffitt Library",
    "repeat_days": [],
@@ -596,22 +630,22 @@
     {
      "status": "joined",
      "user_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
-     "joined_at": "2026-11-27T17:38:45.976+00:00"
+     "joined_at": "2026-11-27T20:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "40e16329-ce47-9492-400b-a45fa0277198",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "887e705e-53b7-4237-e2c1-9070cbf5d794",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     },
     {
      "status": "requested",
      "user_id": "388869c0-9f1b-debe-702a-ddaec2f7ec6e",
-     "joined_at": "2026-11-27T18:38:46.053+00:00"
+     "joined_at": "2026-11-27T21:13:32.388+00:00"
     }
    ],
    "outing_recipients": [],
@@ -619,7 +653,7 @@
    "share_with_friends": false
   },
   {
-   "id": "ca4d9417-783d-49f8-9972-49c7428cfa98",
+   "id": "c784d23f-9b4a-4112-8844-415a4cc86c82",
    "lat": 37.8669,
    "lng": -122.259,
    "what": "Thrifting on Telegraph",
@@ -629,7 +663,7 @@
    "is_public": true,
    "series_id": null,
    "starts_at": "2026-11-29T23:00:00+00:00",
-   "created_at": "2026-11-27T18:38:45.976+00:00",
+   "created_at": "2026-11-27T21:13:32.292+00:00",
    "hard_limit": false,
    "place_name": "Mars Mercantile",
    "repeat_days": [],
@@ -641,12 +675,12 @@
     {
      "status": "joined",
      "user_id": "a0db3c0c-512e-dca9-48e3-48b60a8e006a",
-     "joined_at": "2026-11-27T17:38:45.976+00:00"
+     "joined_at": "2026-11-27T20:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "749c19f7-ca6c-a6f3-fde9-d30e52063fa8",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     }
    ],
    "outing_recipients": [],
@@ -654,7 +688,7 @@
    "share_with_friends": false
   },
   {
-   "id": "65d3ac4c-96f4-46ac-a8dd-fa1ad28ecf35",
+   "id": "b8dcb3cf-b98a-4e6f-86bb-fa72fec2eb7f",
    "lat": 37.8686,
    "lng": -122.2627,
    "what": "Gym session at the RSF",
@@ -664,14 +698,14 @@
    "is_public": false,
    "series_id": null,
    "starts_at": "2026-11-30T15:00:00+00:00",
-   "created_at": "2026-11-27T18:38:45.976+00:00",
+   "created_at": "2026-11-27T21:13:32.292+00:00",
    "hard_limit": true,
    "place_name": "Recreational Sports Facility",
    "repeat_days": [],
    "expected_size": 4,
    "outing_groups": [
     {
-     "group_id": "ea43989f-758c-4b89-a86d-20344cab3ae1"
+     "group_id": "7d28f507-0046-4e99-a203-ceffe7795426"
     }
    ],
    "place_address": "2301 Bancroft Way",
@@ -680,12 +714,12 @@
     {
      "status": "joined",
      "user_id": "887e705e-53b7-4237-e2c1-9070cbf5d794",
-     "joined_at": "2026-11-27T17:38:45.976+00:00"
+     "joined_at": "2026-11-27T20:13:32.292+00:00"
     },
     {
      "status": "joined",
      "user_id": "1bbf9a70-9308-b260-dda7-0e0dc94f0d4d",
-     "joined_at": "2026-11-27T18:38:45.976+00:00"
+     "joined_at": "2026-11-27T21:13:32.292+00:00"
     }
    ],
    "outing_recipients": [],
@@ -695,39 +729,39 @@
  ],
  "notifications": [
   {
-   "id": "9853a654-be7e-426c-994c-bc37c39472fd",
+   "id": "1c5b8769-f3a4-4119-9855-4d9bb85a31e6",
    "kind": "join_request",
    "read_at": null,
    "actor_id": "388869c0-9f1b-debe-702a-ddaec2f7ec6e",
-   "outing_id": "60b25f69-a6a5-47fb-8318-8924ede7f3f4",
-   "created_at": "2026-11-27T18:38:46.053+00:00"
+   "outing_id": "22ea438b-0a76-48d6-b8c0-a7cf201c73dc",
+   "created_at": "2026-11-27T21:13:32.388+00:00"
   },
   {
-   "id": "7093089d-c764-41eb-9d79-66e8eddf6d4c",
+   "id": "2c6adf2f-0d41-46f2-88a8-11407f24fa12",
    "kind": "request_accepted",
    "read_at": null,
    "actor_id": "fa58cf2c-893f-8c93-1f8f-3849d91fcb63",
-   "outing_id": "d71aeb95-f090-4494-94bb-3ab423288d41",
-   "created_at": "2026-11-27T18:38:46.053+00:00"
+   "outing_id": "0168bcc9-216a-4e2a-8ae6-cf7f80b84513",
+   "created_at": "2026-11-27T21:13:32.388+00:00"
   },
   {
-   "id": "a64d672a-a22d-475b-91f4-038dc7e2b041",
+   "id": "70340a72-b4bb-4d7c-a186-d2f391b14358",
    "kind": "invite",
    "read_at": null,
    "actor_id": null,
-   "outing_id": "c8877a81-8a80-4c28-9d00-2893fc0d5ae3",
-   "created_at": "2026-11-27T18:38:46.032+00:00"
+   "outing_id": "d91f4064-37d5-4664-84dc-0dd5645192d2",
+   "created_at": "2026-11-27T21:13:32.361+00:00"
   },
   {
-   "id": "e7690648-ebd9-4f9f-b38b-b560f6d98f16",
+   "id": "347e9bd4-7e68-4de9-8391-64f8089e36dd",
    "kind": "cancelled",
    "read_at": null,
    "actor_id": null,
-   "outing_id": "ca4d9417-783d-49f8-9972-49c7428cfa98",
-   "created_at": "2026-11-27T18:38:46.032+00:00"
+   "outing_id": "c784d23f-9b4a-4112-8844-415a4cc86c82",
+   "created_at": "2026-11-27T21:13:32.361+00:00"
   }
  ],
- "generated_at": "2026-11-27T18:38:46.088Z",
+ "generated_at": "2026-11-27T21:13:32.438Z",
  "stats_jordan": {
   "hosted": 2,
   "joined": 1,

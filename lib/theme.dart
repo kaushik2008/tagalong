@@ -34,7 +34,8 @@ class AppColors {
   static const onPrimary = Color(0xFF0A1230);
   static const primaryPressed = Color(0xFFE09C00);
 
-  /// Deep navy: the highlight card, active tabs and active time chips.
+  /// Deep navy: the highlight card, active tabs, active time chips and an
+  /// outing card under the mouse.
   static const secondary = Color(0xFF0A1A40);
   static const onSecondary = Color(0xFFFFFFFF);
   static const onSecondaryMuted = Color(0xFFB9C2DA);
@@ -269,9 +270,32 @@ class Flourish extends StatelessWidget {
       );
 }
 
-ThemeData buildTheme() {
+/// Pages appear at once, with no zoom or slide. Used when the website is
+/// wide, where the side menu stays put and only the page beside it changes.
+class _InstantPages extends PageTransitionsBuilder {
+  const _InstantPages();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) =>
+      child;
+}
+
+/// [wide] is the website in a laptop-sized window (lib/widgets/wide.dart).
+ThemeData buildTheme({bool wide = false}) {
   final base = ThemeData(
     useMaterial3: true,
+    pageTransitionsTheme: wide
+        ? PageTransitionsTheme(builders: {
+            for (final platform in TargetPlatform.values)
+              platform: const _InstantPages(),
+          })
+        : null,
     colorScheme: ColorScheme.fromSeed(
       seedColor: AppColors.secondary,
       primary: AppColors.secondary,
@@ -299,6 +323,8 @@ ThemeData buildTheme() {
         fontWeight: FontWeight.w500,
       ),
       behavior: SnackBarBehavior.floating,
+      // On a laptop a message is a compact box, not a bar across the window.
+      width: wide ? 440 : null,
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),

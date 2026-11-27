@@ -1,6 +1,8 @@
 // The app running against a server. A fake stands in for Supabase and
 // serves rows captured from the real database schema (see fake_backend.dart),
 // so this checks the loading code and how the Repo keeps its copy in step.
+import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tagalong_app/data/places.dart';
@@ -9,6 +11,7 @@ import 'package:tagalong_app/data/snapshot.dart';
 import 'package:tagalong_app/models/app_notification.dart';
 import 'package:tagalong_app/models/category.dart';
 import 'package:tagalong_app/models/outing.dart';
+import 'package:tagalong_app/models/social.dart';
 import 'package:tagalong_app/services/location.dart';
 import 'package:tagalong_app/services/texting.dart';
 
@@ -202,6 +205,28 @@ void main() {
             .map((o) => o.id),
         serverSays,
       );
+    });
+
+    test('an outing that has started is listed after the ones still to come',
+        () async {
+      final (repo, fake) = await _signedIn();
+      final before = repo.feed().map((o) => o.id).toList();
+      expect(before.length, greaterThan(2));
+
+      // The first outing in the feed started half an hour ago.
+      final row = (fake.rows['outings'] as List)
+          .firstWhere((o) => o['id'] == before.first) as Map<String, dynamic>;
+      row['starts_at'] = fixtureNow
+          .subtract(const Duration(minutes: 30))
+          .toUtc()
+          .toIso8601String();
+      await repo.refresh();
+
+      // The app's own copy says so at once, and the server's answer agrees.
+      expect(repo.feed().last.id, before.first);
+      await pumpEventQueue();
+      expect(repo.feed().last.id, before.first);
+      expect(repo.feed().first.id, before[1]);
     });
 
     test('the time chip is sent as a window', () async {
@@ -614,6 +639,76 @@ void main() {
         ..startsAt = fixtureNow.add(const Duration(hours: 5)));
       expect(created.requiresApproval, isTrue);
       expect(fake.calls, contains('create_outing Quiet study table'));
+    });
+  });
+
+  group('profile photo and handles', () {
+    test('handles are read from the server and saved as one set', () async {
+      final (repo, fake) = await _signedIn();
+      // From the demo data: Maya lists two, Priya one, Alex none.
+      expect(repo.me.socials, {
+        SocialNetwork.instagram: 'tagalong.demo.maya',
+        SocialNetwork.linkedin: 'tagalong-demo-maya',
+      });
+      expect(repo.person(_idOf(repo, 'Priya Shah')).socials,
+          {SocialNetwork.tiktok: 'tagalong.demo.priya'});
+      expect(repo.person(_idOf(repo, 'Alex Nguyen')).socials, isEmpty);
+
+      await repo.updateProfile(
+        name: 'Maya Rodriguez',
+        year: '2nd year',
+        major: 'Data Science',
+        socials: {SocialNetwork.x: '@maya_r', SocialNetwork.instagram: ''},
+      );
+      expect(
+          fake.calls,
+          contains('updateProfile Maya Rodriguez|2nd year|Data Science|'
+              '{"x":"maya_r"}'));
+      expect(repo.me.socials, {SocialNetwork.x: 'maya_r'});
+    });
+
+    test('profile setup does not touch the handles', () async {
+      final (repo, fake) = await _signedIn();
+      await repo.updateProfile(
+          name: 'Maya Rodriguez', year: '2nd year', major: 'Data Science');
+      expect(fake.calls.last,
+          'updateProfile Maya Rodriguez|2nd year|Data Science');
+      expect(repo.me.socials, hasLength(2));
+    });
+
+    test('a new photo is uploaded, shown from its address, and replaces '
+        'the old file', () async {
+      final (repo, fake) = await _signedIn();
+      expect(repo.hasPhoto, isFalse);
+      expect(repo.photoUrl(repo.me), isNull);
+
+      await repo.setPhoto(tinyPng);
+      final first = repo.me.photoPath!;
+      expect(first, startsWith('${repo.meId}/'));
+      expect(first, endsWith('.png'));
+      expect(fake.calls.last, startsWith('setPhoto image/png '));
+      expect(repo.photoUrl(repo.me), 'https://photos.test/$first');
+      expect(fake.photos.keys, [first]);
+
+      // A second one takes its place; the first file is cleaned up.
+      await repo.setPhoto(tinyPng);
+      expect(fake.calls.last, endsWith('replacing=$first'));
+      expect(repo.me.photoPath, isNot(first));
+      expect(fake.photos.keys, [repo.me.photoPath]);
+
+      await repo.removePhoto();
+      expect(repo.hasPhoto, isFalse);
+      expect(fake.photos, isEmpty);
+    });
+
+    test('something that is not a picture never reaches the server', () async {
+      final (repo, fake) = await _signedIn();
+      final sent = fake.calls.length;
+      await expectLater(
+        repo.setPhoto(Uint8List.fromList([1, 2, 3, 4])),
+        throwsA(isA<RuleError>()),
+      );
+      expect(fake.calls.length, sent);
     });
   });
 

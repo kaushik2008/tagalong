@@ -3,6 +3,7 @@ import '../models/category.dart';
 import '../models/group.dart';
 import '../models/outing.dart';
 import '../models/person.dart';
+import '../models/social.dart';
 
 /// Everything the signed-in student is allowed to see, as loaded from the
 /// backend in one go. The database's security rules have already decided
@@ -41,7 +42,7 @@ class Snapshot {
   /// Builds a snapshot from rows exactly as Supabase returns them.
   ///
   ///   me           get_my_profile()
-  ///   profiles     profiles: id, name, year, major
+  ///   profiles     profiles: id, name, year, major, photo_path, socials
   ///   groups       groups with group_members(user_id, role, joined_at)
   ///   friendships  friendships: requester_id, addressee_id, status
   ///   blocks       blocks: blocked_id
@@ -142,6 +143,8 @@ Person personFromRow(Map<String, dynamic> row) => Person(
       year: (row['year'] as String?) ?? '',
       major: (row['major'] as String?) ?? '',
       email: (row['email'] as String?) ?? '',
+      photoPath: row['photo_path'] as String?,
+      socials: socialsFromJson(row['socials']),
     );
 
 Group groupFromRow(Map<String, dynamic> row) {

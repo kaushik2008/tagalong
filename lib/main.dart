@@ -12,6 +12,7 @@ import 'data/supabase_backend.dart';
 import 'router.dart';
 import 'services/push.dart';
 import 'theme.dart';
+import 'widgets/wide.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -78,6 +79,9 @@ class _TagAlongAppState extends State<TagAlongApp> {
 
   @override
   Widget build(BuildContext context) {
+    // The website in a laptop-sized window uses the whole window. The phone
+    // app, and the website in a narrow window, never do.
+    final wide = Wide.of(context);
     return RepoScope(
       repo: widget.repo,
       child: FiltersScope(
@@ -85,16 +89,17 @@ class _TagAlongAppState extends State<TagAlongApp> {
         child: MaterialApp.router(
           title: 'TagAlong',
           debugShowCheckedModeBanner: false,
-          theme: buildTheme(),
+          theme: buildTheme(wide: wide),
           routerConfig: _router,
-          // Phone width first. On laptops the same screens sit in a centered
-          // column up to 600 px wide.
+          // Phone width first: the screens sit in a centered column up to
+          // 600 px wide, except when the website is wide.
           builder: (context, child) => ColoredBox(
             color: AppColors.background,
             child: Center(
               child: ConstrainedBox(
-                constraints:
-                    const BoxConstraints(maxWidth: AppConfig.maxContentWidth),
+                constraints: BoxConstraints(
+                  maxWidth: wide ? double.infinity : AppConfig.maxContentWidth,
+                ),
                 child: child,
               ),
             ),

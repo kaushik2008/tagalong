@@ -135,7 +135,7 @@ Every call is in `lib/data/supabase_backend.dart`.
 | The app wants to… | It calls | PRD |
 | --- | --- | --- |
 | Load what the student may see | `get_my_profile()`, then plain reads of `profiles`, `groups` (with members), `friendships`, `blocks` and `outings` (with attendees and who it's shared with) | F4 to F7, F10 |
-| Decide what is in the feed and map, and in what order | `feed_outings` (tab, time window, categories, friends going and sort, in one query) | F4 |
+| Decide what is in the feed and map, and in what order | `feed_outings` (tab, time window, categories, friends going and sort, in one query; outings that have already started come last) | F4 |
 | Post, edit, cancel | `create_outing`, `update_outing`, `cancel_outing` | F2 |
 | Join (or ask to), leave | `join_outing`, `leave_outing` | F5, F9 |
 | Accept or decline someone asking to join | `respond_join_request` | F9 |
@@ -146,7 +146,8 @@ Every call is in `lib/data/supabase_backend.dart`.
 | Register a phone for notifications | `set_push_token` | F12 |
 | Alert the people it was shared with | the `notify-outing` Edge Function | F12 |
 | Text them from the host's phone when there is no Twilio account | `claim_device_sms_targets` | F12 |
-| Edit name, year, major | an update on the `profiles` view | F7 |
+| Edit name, year, major, social handles | an update on the `profiles` view (`socials` is one object, e.g. `{"instagram": "maya.r"}`) | F7 |
+| Add, change or remove a profile photo | an upload to the `avatars` Storage bucket (own folder only), then `photo_path` on the `profiles` view | F7 |
 | Profile counts | `profile_stats` | F7, F10 |
 | Choose app, text or call | `set_notify_channel`, the `verify-phone` Edge Function | F11 |
 | Groups | `create_group`, `join_group`, `reset_invite_code`, `remove_group_member` | F6 |

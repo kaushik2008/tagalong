@@ -8,6 +8,7 @@ import '../util/format.dart';
 import '../widgets/list_row.dart';
 import '../widgets/page.dart';
 import '../widgets/sheets.dart';
+import '../widgets/wide.dart';
 
 /// Notifications inbox  ·  /notifications
 ///
@@ -61,18 +62,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         // These stay until you answer them on the outing's page.
         if (requests.isNotEmpty) ...[
           Text('Waiting for your answer', style: AppText.section),
-          for (final r in requests)
-            ListRow(
-              initials: repo.person(r.userId).initials,
-              title: '${repo.person(r.userId).firstName} asked to join',
-              subtitle:
-                  '${whenLabel(r.outing.startsAt, repo.now)} · ${r.outing.what}',
-              trailing: 'Answer',
-              onTap: () => context.push('/outings/${r.outing.id}'),
-            ),
+          Tiles([
+            for (final r in requests)
+              ListRow(
+                person: repo.person(r.userId),
+                title: '${repo.person(r.userId).firstName} asked to join',
+                subtitle: '${whenLabel(r.outing.startsAt, repo.now)} · '
+                    '${r.outing.what}',
+                trailing: 'Answer',
+                onTap: () => context.push('/outings/${r.outing.id}'),
+              ),
+          ], maxColumns: 2, gap: 14),
           if (items.isNotEmpty) Text('Earlier', style: AppText.section),
         ],
-        for (final n in items) _row(context, n),
+        Tiles([for (final n in items) _row(context, n)],
+            maxColumns: 2, gap: 14),
       ],
     );
   }
@@ -84,7 +88,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final host = repo.person(outing.hostId);
     final isNew = _newIds!.contains(n.id) || n.unread;
     return ListRow(
-      initials: host.initials,
+      person: host,
       title: switch (n.kind) {
         NotificationKind.invite => '${host.firstName} invited you',
         NotificationKind.cancelled => '${host.firstName} cancelled an outing',

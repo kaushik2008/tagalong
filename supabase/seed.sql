@@ -1,7 +1,7 @@
 -- Optional demo data, so the feed isn't empty at the showcase.
 --
 -- Ten made-up students, two groups and fourteen outings across all eight
--- categories, timed relative to "now" so Tonight, Tomorrow and This weekend
+-- categories, timed relative to "now" so Today, Tomorrow and This weekend
 -- always have something. Run it once, in the Supabase SQL editor or with
 -- `supabase db reset` locally. Running it again does nothing.
 --
@@ -96,6 +96,18 @@ begin
   set year = s.year, major = s.major
   from demo_students s
   where u.id = pg_temp.demo_id(s.handle);
+
+  -- A few of them list where else to find them. Most list nothing.
+  update public.users
+  set socials = '{"instagram": "tagalong.demo.maya", "linkedin": "tagalong-demo-maya"}'
+  where id = pg_temp.demo_id('maya');
+  update public.users
+  set socials = '{"instagram": "tagalong.demo.jordan", "x": "tagalong_jordan",
+                  "other": "Discord: jordan.tagalong"}'
+  where id = pg_temp.demo_id('jordan');
+  update public.users
+  set socials = '{"tiktok": "tagalong.demo.priya"}'
+  where id = pg_temp.demo_id('priya');
 
   -- ---- Friends -----------------------------------------------------------
   insert into public.friendships (requester_id, addressee_id, status, accepted_at)

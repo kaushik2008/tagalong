@@ -62,16 +62,22 @@ class MapPin extends StatelessWidget {
 
 /// The small map at the top of an outing page. Not interactive.
 class MapPreview extends StatelessWidget {
-  const MapPreview({super.key, required this.lat, required this.lng});
+  const MapPreview({
+    super.key,
+    required this.lat,
+    required this.lng,
+    this.height = 130,
+  });
 
   final double lat;
   final double lng;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     final point = LatLng(lat, lng);
     return Container(
-      height: 130,
+      height: height,
       decoration: stampDecoration(color: AppColors.mapLand),
       child: ClipRRect(
         // Inside the 2 px border.

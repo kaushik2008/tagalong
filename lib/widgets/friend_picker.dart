@@ -91,7 +91,7 @@ class _FriendPickerState extends State<_FriendPicker> {
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           child: Row(
                             children: [
-                              Avatar(p.initials, size: 40),
+                              PersonAvatar(p, size: 40),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(p.name, style: AppText.rowTitle),

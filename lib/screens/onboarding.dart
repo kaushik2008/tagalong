@@ -8,6 +8,7 @@ import '../widgets/notify_preference.dart';
 import '../widgets/page.dart';
 import '../widgets/pick_chip.dart';
 import '../widgets/sheets.dart';
+import '../widgets/wide.dart';
 
 const years = ['1st year', '2nd year', '3rd year', '4th year', 'Grad'];
 
@@ -137,8 +138,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           year: _year,
           onYearChanged: (y) => setState(() => _year = y),
         ),
-        const NotifyPreference(),
-        AppButton.primary('Continue', onPressed: _saving ? null : _finish),
+        const Aside(child: NotifyPreference()),
+        Aside(
+          child:
+              AppButton.primary('Continue', onPressed: _saving ? null : _finish),
+        ),
       ],
     );
   }

@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -7,9 +8,20 @@ import 'package:tagalong_app/data/repo_scope.dart';
 import 'package:tagalong_app/main.dart';
 import 'package:tagalong_app/models/category.dart';
 import 'package:tagalong_app/models/outing.dart';
+import 'package:tagalong_app/models/social.dart';
 import 'package:tagalong_app/screens/outing_detail.dart';
 import 'package:tagalong_app/screens/post_outing.dart';
+import 'package:tagalong_app/services/links.dart';
+import 'package:tagalong_app/services/photo_picker.dart';
+import 'package:tagalong_app/theme.dart';
+import 'package:tagalong_app/widgets/app_icon.dart';
+import 'package:tagalong_app/widgets/bottom_nav.dart';
 import 'package:tagalong_app/widgets/friend_picker.dart' show CheckBox;
+import 'package:tagalong_app/widgets/outing_card.dart';
+import 'package:tagalong_app/widgets/profile_photo.dart';
+import 'package:tagalong_app/widgets/side_nav.dart';
+import 'package:tagalong_app/widgets/stamp.dart';
+import 'package:tagalong_app/widgets/wide.dart';
 
 import 'fake_backend.dart';
 
@@ -44,6 +56,230 @@ void main() {
       await tester.tap(label('Friends & Groups'));
       await tester.pumpAndSettle();
       expect(find.text('Boba run on Telegraph'), findsOneWidget);
+    });
+  });
+
+  group('the feed', () {
+    testWidgets('every outing is a white card that turns navy under the mouse',
+        (tester) async {
+      await tester.pumpWidget(TagAlongApp(repo: Repo()..signInAsDemoUser()));
+      await tester.pumpAndSettle();
+
+      // No loud "next up" card any more: the soonest outing is an ordinary
+      // card, under the heading like the rest.
+      expect(find.byType(HighlightCard), findsNothing);
+      final first = find.byType(OutingCardView).first;
+      expect(
+        tester.getTopLeft(first).dy,
+        greaterThan(tester.getTopLeft(find.text('Coming up near you')).dy),
+      );
+
+      Color colorOf(Finder card) => tester
+          .widget<Stamp>(
+              find.descendant(of: card, matching: find.byType(Stamp)).first)
+          .color;
+      expect(colorOf(first), AppColors.surface);
+
+      // With the mouse over it, it is navy; when the mouse leaves, white.
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(first));
+      await tester.pumpAndSettle();
+      expect(colorOf(first), AppColors.secondary);
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(colorOf(first), AppColors.surface);
+    });
+
+    testWidgets('"Now" and "Tonight" are one "Today" chip', (tester) async {
+      await tester.pumpWidget(TagAlongApp(repo: Repo()..signInAsDemoUser()));
+      await tester.pumpAndSettle();
+
+      expect(label('Today'), findsOneWidget);
+      expect(label('Tomorrow'), findsOneWidget);
+      expect(label('Now'), findsNothing);
+      expect(label('Tonight'), findsNothing);
+
+      await tester.tap(label('Today'));
+      await tester.pumpAndSettle();
+      expect(find.text('Today near you'), findsOneWidget);
+    });
+  });
+
+  group('profile photo and handles', () {
+    testWidgets('handles added in Settings show on the profile and open',
+        (tester) async {
+      // Tall, so the whole Settings page is on screen.
+      tester.view.physicalSize = const Size(600, 2600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final opened = <Uri>[];
+      final realOpen = Links.open;
+      Links.open = (link) async {
+        opened.add(link);
+        return true;
+      };
+      addTearDown(() => Links.open = realOpen);
+
+      final repo = Repo()..signInAsDemoUser();
+      await tester.pumpWidget(TagAlongApp(repo: repo));
+      await tester.pumpAndSettle();
+
+      // Nobody has to list anything: the profile only offers.
+      await tester.tap(label('Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(label('Add your socials'));
+      await tester.pumpAndSettle();
+      expect(find.text('Social handles'), findsOneWidget);
+      for (final network in SocialNetwork.values) {
+        expect(find.byKey(ValueKey('social-field-${network.name}')),
+            findsOneWidget);
+      }
+
+      // Just one of the seven, typed the way people write handles.
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('social-field-instagram')),
+          matching: find.byType(EditableText),
+        ),
+        '@kaushik.c',
+      );
+      await tester.tap(label('Save profile'));
+      await tester.pumpAndSettle();
+      expect(repo.me.socials, {SocialNetwork.instagram: 'kaushik.c'});
+
+      // Back on the profile it is a button that opens Instagram.
+      await tester.tap(find.byWidgetPredicate(
+          (w) => w is AppIcon && w.icon == AppIcons.chevronLeft));
+      await tester.pumpAndSettle();
+      expect(label('Add your socials'), findsNothing);
+      await tester.tap(find.text('@kaushik.c'));
+      await tester.pumpAndSettle();
+      expect(opened.single.toString(), 'https://www.instagram.com/kaushik.c/');
+    });
+
+    testWidgets('picking a photo puts it on the profile', (tester) async {
+      final realPick = PhotoPicker.pick;
+      PhotoPicker.pick = () async => tinyPng;
+      addTearDown(() => PhotoPicker.pick = realPick);
+
+      final repo = Repo()..signInAsDemoUser();
+      await tester.pumpWidget(TagAlongApp(repo: repo));
+      await tester.pumpAndSettle();
+      await tester.tap(label('Profile'));
+      await tester.pumpAndSettle();
+      expect(repo.hasPhoto, isFalse);
+      expect(
+          find.descendant(
+              of: find.byType(MyAvatar), matching: find.byType(Image)),
+          findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('change-photo')));
+      await tester.pumpAndSettle();
+      expect(repo.hasPhoto, isTrue);
+      expect(find.text('Photo updated.'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(MyAvatar), matching: find.byType(Image)),
+          findsOneWidget);
+    });
+  });
+
+  group('the website on a laptop', () {
+    testWidgets('uses the whole window: side menu, columns, map by the feed',
+        (tester) async {
+      Wide.onWeb = true;
+      addTearDown(() => Wide.onWeb = false);
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(TagAlongApp(repo: Repo()..signInAsDemoUser()));
+      await tester.pumpAndSettle();
+
+      // A side menu instead of the bottom tabs.
+      expect(find.byType(SideNav), findsOneWidget);
+      expect(find.byType(BottomNav), findsNothing);
+      // The map sits beside the list and reaches the window's right edge.
+      final map = find.byKey(const ValueKey('feed-map'));
+      expect(tester.getTopRight(map).dx, 1440);
+      // Cards sit side by side, not in one narrow column.
+      final cards = find.byType(OutingCardView);
+      expect(tester.getTopLeft(cards.at(1)).dy,
+          tester.getTopLeft(cards.at(0)).dy);
+      expect(tester.getTopLeft(cards.at(1)).dx,
+          greaterThan(tester.getTopRight(cards.at(0)).dx));
+
+      // An outing's page keeps the menu and puts "Who's going" beside the
+      // details.
+      await tester.tap(cards.first);
+      await tester.pumpAndSettle();
+      expect(find.byType(SideNav), findsOneWidget);
+      expect(find.text('Outing'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.textContaining('Who\'s going')).dx,
+        greaterThan(tester.getTopLeft(find.text('Outing')).dx + 400),
+      );
+
+      // So do the other pages.
+      for (final page in ['Groups', 'Friends', 'Notifications', 'Profile']) {
+        await tester.tap(find.descendant(
+            of: find.byType(SideNav), matching: label(page)));
+        await tester.pumpAndSettle();
+        expect(find.byType(SideNav), findsOneWidget, reason: page);
+      }
+      await tester.tap(find.descendant(
+          of: find.byType(SideNav), matching: label('Settings')));
+      await tester.pumpAndSettle();
+      expect(find.text('Social handles'), findsOneWidget);
+      await tester.tap(find.descendant(
+          of: find.byType(SideNav), matching: label('Post an outing')));
+      await tester.pumpAndSettle();
+      expect(find.text('New outing'), findsOneWidget);
+      expect(find.byType(SideNav), findsOneWidget);
+    });
+
+    testWidgets('the sign-in page fills the window too', (tester) async {
+      Wide.onWeb = true;
+      addTearDown(() => Wide.onWeb = false);
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(TagAlongApp(repo: Repo()));
+      await tester.pumpAndSettle();
+
+      // What TagAlong is on the left half, sign-in on the right half.
+      expect(find.textContaining('Going somewhere?'), findsOneWidget);
+      expect(tester.getCenter(label('Continue with Google')).dx,
+          greaterThan(720));
+      expect(find.byType(SideNav), findsNothing);
+    });
+
+    testWidgets('a narrow window, and the phone app, keep the phone layout',
+        (tester) async {
+      addTearDown(() => Wide.onWeb = false);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      // The website in a phone-sized window.
+      Wide.onWeb = true;
+      tester.view.physicalSize = const Size(500, 900);
+      await tester.pumpWidget(TagAlongApp(repo: Repo()..signInAsDemoUser()));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomNav), findsOneWidget);
+      expect(find.byType(SideNav), findsNothing);
+      expect(find.byKey(const ValueKey('feed-map')), findsNothing);
+
+      // The app itself, even on a screen as large as a laptop's: still the
+      // phone layout, in its 600 px column.
+      Wide.onWeb = false;
+      tester.view.physicalSize = const Size(1440, 900);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomNav), findsOneWidget);
+      expect(find.byType(SideNav), findsNothing);
+      expect(tester.getSize(find.byType(BottomNav)).width, 600);
     });
   });
 

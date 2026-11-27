@@ -38,6 +38,11 @@ abstract final class AppIcons {
   static const map =
       AppIconData(IconData(0xe31a, fontFamily: _regular), 22); // map-trifold
   static const bell = AppIconData(IconData(0xe0ce, fontFamily: _regular), 22);
+  static const bellActive =
+      AppIconData(IconData(0xe0ce, fontFamily: _fill), 22);
+  static const gear = AppIconData(IconData(0xe270, fontFamily: _regular), 22);
+  static const gearActive =
+      AppIconData(IconData(0xe270, fontFamily: _fill), 22);
 
   // Bottom tabs: outlined when idle, filled when active.
   static const home = AppIconData(IconData(_house, fontFamily: _regular), 22);
@@ -72,6 +77,22 @@ abstract final class AppIcons {
       IconData(0xe30c, fontFamily: _regular), 18); // magnifying-glass
   static const list =
       AppIconData(IconData(0xe2f2, fontFamily: _regular), 16); // list-bullets
+  static const camera = AppIconData(IconData(0xe10e, fontFamily: _regular), 16);
+
+  // Where else to find someone (profile and Settings).
+  static const instagram =
+      AppIconData(IconData(0xe2d0, fontFamily: _regular), 18); // instagram-logo
+  static const linkedin =
+      AppIconData(IconData(0xe2ee, fontFamily: _regular), 18); // linkedin-logo
+  static const tiktok =
+      AppIconData(IconData(0xeaf2, fontFamily: _regular), 18); // tiktok-logo
+  static const xTwitter =
+      AppIconData(IconData(0xe4bc, fontFamily: _regular), 18); // x-logo
+  static const threads =
+      AppIconData(IconData(0xed9e, fontFamily: _regular), 18); // threads-logo
+  static const facebook =
+      AppIconData(IconData(0xe226, fontFamily: _regular), 18); // facebook-logo
+  static const link = AppIconData(IconData(0xe2e2, fontFamily: _regular), 18);
 }
 
 /// Draws an [AppIconData]. The colour matches the text beside it: navy on

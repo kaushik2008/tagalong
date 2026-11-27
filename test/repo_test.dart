@@ -1,12 +1,19 @@
 // The rules as demo mode applies them (no server). The database applies the
 // same rules for real; those are tested in supabase/tests/rules_test.sql.
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tagalong_app/data/repo.dart';
 import 'package:tagalong_app/data/seed.dart';
 import 'package:tagalong_app/models/app_notification.dart';
 import 'package:tagalong_app/models/category.dart';
 import 'package:tagalong_app/models/outing.dart';
+import 'package:tagalong_app/models/social.dart';
 import 'package:tagalong_app/services/location.dart';
+import 'package:tagalong_app/util/photo.dart';
+
+import 'fake_backend.dart' show tinyPng;
 
 /// A Wednesday at noon, so "tonight", "tomorrow" and "this weekend" are all
 /// still ahead.
@@ -278,17 +285,16 @@ void main() {
       );
     });
 
-    test('filters combine: Tonight + Food', () {
+    test('filters combine: Today + Food', () {
       final repo = _repo();
       final result = repo.feed(
-        time: TimeFilter.tonight,
+        time: TimeFilter.today,
         categories: {Category.food},
       );
       expect(result, isNotEmpty);
       for (final o in result) {
         expect(o.category, Category.food);
         expect(o.startsAt.day, _noon.day);
-        expect(o.startsAt.hour, greaterThanOrEqualTo(17));
       }
     });
 
@@ -302,6 +308,143 @@ void main() {
       expect(repo.feed(), contains(outing));
       now = _noon.add(const Duration(hours: 3, minutes: 1));
       expect(repo.feed(), isNot(contains(outing)));
+    });
+
+    test('what has already started goes after everything still to come',
+        () async {
+      var now = _noon;
+      final repo = Repo(clock: () => now)..signInAsDemoUser();
+      final soon = await repo
+          .createOuting(_draft(at: _noon.add(const Duration(minutes: 30))));
+      expect(repo.hasStarted(soon), isFalse);
+
+      // 45 minutes on it has started. It stays listed, but below the rest,
+      // whichever way the feed is sorted.
+      now = _noon.add(const Duration(minutes: 45));
+      expect(repo.hasStarted(soon), isTrue);
+      for (final sort in FeedSort.values) {
+        final feed = repo.feed(sort: sort);
+        expect(feed, contains(soon));
+        final firstStarted = feed.indexWhere(repo.hasStarted);
+        expect(firstStarted, greaterThan(0), reason: 'others are still ahead');
+        expect(feed.skip(firstStarted).every(repo.hasStarted), isTrue,
+            reason: 'nothing still to come sits below a started one ($sort)');
+      }
+      // "Today" covers it too: what just started and the rest of the day.
+      expect(repo.feed(time: TimeFilter.today), contains(soon));
+    });
+  });
+
+  group('profile', () {
+    test('lists what is coming up before what is already over', () async {
+      var now = _noon;
+      final repo = Repo(clock: () => now)..signInAsDemoUser();
+      final first = await repo
+          .createOuting(_draft(at: _noon.add(const Duration(hours: 1))));
+      final second = await repo
+          .createOuting(_draft(at: _noon.add(const Duration(hours: 5))));
+
+      // Next morning both are over. They stay on the profile, under
+      // everything still to come, the latest one first.
+      now = _noon.add(const Duration(hours: 20));
+      final hosted = repo.hostedBy(repo.meId);
+      final firstOver = hosted.indexWhere(repo.hasStarted);
+      expect(firstOver, greaterThan(0), reason: 'the demo host has more ahead');
+      expect(hosted.skip(firstOver).every(repo.hasStarted), isTrue);
+      expect(hosted.indexOf(second), lessThan(hosted.indexOf(first)));
+    });
+
+    Future<void> save(Repo repo, {Map<SocialNetwork, String>? socials}) =>
+        repo.updateProfile(
+          name: 'Kaushik C.',
+          year: '1st year',
+          major: 'Computer Science',
+          socials: socials,
+        );
+
+    test('social handles are optional, and kept as bare usernames', () async {
+      final repo = _repo();
+      expect(repo.me.socials, isEmpty);
+
+      await save(repo, socials: {
+        SocialNetwork.instagram: '@kaushik.c',
+        SocialNetwork.linkedin: 'https://www.linkedin.com/in/kaushik-c-123/',
+        SocialNetwork.tiktok: '   ', // left blank: not on the profile
+        SocialNetwork.other: 'kaushik.dev',
+      });
+      expect(repo.me.socials, {
+        SocialNetwork.instagram: 'kaushik.c',
+        SocialNetwork.linkedin: 'kaushik-c-123',
+        SocialNetwork.other: 'kaushik.dev',
+      });
+
+      // Saving name, year and major alone leaves them as they are.
+      await save(repo);
+      expect(repo.me.socials, hasLength(3));
+
+      // And they can all be taken away again.
+      await save(repo, socials: {});
+      expect(repo.me.socials, isEmpty);
+    });
+
+    test('something that cannot be a handle is refused, and says which',
+        () async {
+      final repo = _repo();
+      await expectLater(
+        save(repo, socials: {SocialNetwork.x: 'not a handle!'}),
+        throwsA(isA<RuleError>()
+            .having((e) => e.message, 'message', contains('X / Twitter'))),
+      );
+      await expectLater(
+        save(repo, socials: {SocialNetwork.other: 'x' * 101}),
+        _refused,
+      );
+      expect(repo.me.socials, isEmpty);
+    });
+
+    test('each handle opens its own site', () {
+      String? link(SocialNetwork n, String value) =>
+          n.linkFor(value)?.toString();
+      expect(link(SocialNetwork.instagram, 'maya.r'),
+          'https://www.instagram.com/maya.r/');
+      expect(link(SocialNetwork.linkedin, 'maya-r'),
+          'https://www.linkedin.com/in/maya-r/');
+      expect(link(SocialNetwork.tiktok, 'maya.r'),
+          'https://www.tiktok.com/@maya.r');
+      expect(link(SocialNetwork.x, 'maya_r'), 'https://x.com/maya_r');
+      expect(link(SocialNetwork.threads, 'maya.r'),
+          'https://www.threads.com/@maya.r');
+      expect(link(SocialNetwork.facebook, 'maya.r'),
+          'https://www.facebook.com/maya.r');
+      // "Other" is a link only when it is a web address.
+      expect(link(SocialNetwork.other, 'maya.dev'), 'https://maya.dev');
+      expect(link(SocialNetwork.other, 'https://maya.dev/about'),
+          'https://maya.dev/about');
+      expect(link(SocialNetwork.other, 'Discord: maya#1234'), isNull);
+      // A handle can't smuggle in another site.
+      expect(SocialNetwork.instagram.valueFrom('evil.example/maya?x=1'),
+          'maya');
+      expect(SocialNetwork.instagram.valueFrom('maya r'), isNull);
+    });
+
+    test('a profile photo is a small JPG, PNG or WebP, and can be removed',
+        () async {
+      final repo = _repo();
+      expect(repo.hasPhoto, isFalse);
+
+      // Not a picture, whatever the file was called.
+      await expectLater(
+          repo.setPhoto(Uint8List.fromList(utf8.encode('<svg></svg>'))),
+          _refused);
+      // A JPG, but over 2 MB.
+      final huge = Uint8List(maxPhotoBytes + 1)..setAll(0, [0xFF, 0xD8, 0xFF]);
+      await expectLater(repo.setPhoto(huge), _refused);
+      expect(repo.hasPhoto, isFalse);
+
+      await repo.setPhoto(tinyPng);
+      expect(repo.hasPhoto, isTrue);
+      await repo.removePhoto();
+      expect(repo.hasPhoto, isFalse);
     });
   });
 
@@ -405,10 +548,10 @@ void main() {
   group('time chips', () {
     test('each means a window of time', () {
       final wednesday = DateTime(2026, 11, 18, 12);
-      expect(timeWindow(TimeFilter.now, wednesday),
-          (from: null, to: DateTime(2026, 11, 18, 14)));
-      expect(timeWindow(TimeFilter.tonight, wednesday),
-          (from: DateTime(2026, 11, 18, 17), to: DateTime(2026, 11, 19)));
+      // Today: until midnight, with no lower edge, so what started within
+      // the last 2 hours is still in.
+      expect(timeWindow(TimeFilter.today, wednesday),
+          (from: null, to: DateTime(2026, 11, 19)));
       expect(timeWindow(TimeFilter.tomorrow, wednesday),
           (from: DateTime(2026, 11, 19), to: DateTime(2026, 11, 20)));
       // Saturday the 21st through Sunday the 22nd.

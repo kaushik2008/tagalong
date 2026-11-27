@@ -12,6 +12,7 @@ import '../widgets/list_row.dart';
 import '../widgets/page.dart';
 import '../widgets/request_card.dart';
 import '../widgets/sheets.dart';
+import '../widgets/wide.dart';
 
 /// 09 Friends  ·  /friends
 class FriendsScreen extends StatefulWidget {
@@ -34,18 +35,26 @@ class _FriendsScreenState extends State<FriendsScreen> {
   Widget build(BuildContext context) {
     final repo = RepoScope.of(context);
     final searching = _search.text.trim().isNotEmpty;
+    final search = AppTextField(
+      controller: _search,
+      hint: 'Search Berkeley students',
+      textCapitalization: TextCapitalization.words,
+      prefix: const AppIcon(AppIcons.search),
+      onChanged: (_) => setState(() {}),
+    );
 
     return AppPage(
       gap: 14,
       children: [
         const PageTitle('Friends'),
-        AppTextField(
-          controller: _search,
-          hint: 'Search Berkeley students',
-          textCapitalization: TextCapitalization.words,
-          prefix: const AppIcon(AppIcons.search),
-          onChanged: (_) => setState(() {}),
-        ),
+        // A search box doesn't need the whole width of a laptop screen.
+        if (Wide.of(context))
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(width: 520, child: search),
+          )
+        else
+          search,
         if (searching)
           ..._results(context, repo)
         else
@@ -59,19 +68,22 @@ class _FriendsScreenState extends State<FriendsScreen> {
     return [
       Text('Students (${found.length})', style: AppText.section),
       if (found.isEmpty) const EmptyNote('No student matches that name.'),
-      for (final p in found)
-        switch (repo.friendStatus(p.id)) {
-          FriendStatus.none => _row(context, repo, p,
-              trailing: 'Add',
-              onTrailingTap: () =>
-                  tryRule(context, () => repo.sendFriendRequest(p.id))),
-          FriendStatus.incoming => _row(context, repo, p,
-              trailing: 'Accept',
-              onTrailingTap: () => tryRule(context,
-                  () => repo.respondFriendRequest(p.id, accept: true))),
-          FriendStatus.requested => _row(context, repo, p, trailing: 'Requested'),
-          _ => _row(context, repo, p, trailing: 'View'),
-        },
+      _tiles([
+        for (final p in found)
+          switch (repo.friendStatus(p.id)) {
+            FriendStatus.none => _row(context, repo, p,
+                trailing: 'Add',
+                onTrailingTap: () =>
+                    tryRule(context, () => repo.sendFriendRequest(p.id))),
+            FriendStatus.incoming => _row(context, repo, p,
+                trailing: 'Accept',
+                onTrailingTap: () => tryRule(context,
+                    () => repo.respondFriendRequest(p.id, accept: true))),
+            FriendStatus.requested =>
+              _row(context, repo, p, trailing: 'Requested'),
+            _ => _row(context, repo, p, trailing: 'View'),
+          },
+      ]),
     ];
   }
 
@@ -82,19 +94,27 @@ class _FriendsScreenState extends State<FriendsScreen> {
     return [
       if (incoming.isNotEmpty) ...[
         Text('Requests (${incoming.length})', style: AppText.section),
-        for (final p in incoming) _RequestRow(person: p),
+        _tiles([for (final p in incoming) _RequestRow(person: p)]),
       ],
       if (sent.isNotEmpty) ...[
         Text('Sent (${sent.length})', style: AppText.section),
-        for (final p in sent) _row(context, repo, p, trailing: 'Requested'),
+        _tiles([
+          for (final p in sent) _row(context, repo, p, trailing: 'Requested'),
+        ]),
       ],
       Text('Your friends (${friends.length})', style: AppText.section),
       if (friends.isEmpty)
         const EmptyNote('Search for a student above, or add people from an '
             'outing\'s "Who\'s going" list.'),
-      for (final p in friends) _row(context, repo, p, trailing: 'View'),
+      _tiles([
+        for (final p in friends) _row(context, repo, p, trailing: 'View'),
+      ]),
     ];
   }
+
+  /// People, one under another on a phone and in columns when the website
+  /// is wide.
+  Widget _tiles(List<Widget> rows) => Tiles(rows, gap: 14);
 
   Widget _row(
     BuildContext context,
@@ -104,7 +124,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
     VoidCallback? onTrailingTap,
   }) {
     return ListRow(
-      initials: p.initials,
+      person: p,
       title: p.name,
       subtitle: repo.personSubtitle(p.id),
       trailing: trailing,

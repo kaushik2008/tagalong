@@ -26,23 +26,68 @@ String spotsLabel(Outing o) => o.hardLimit
     : (o.isRepeating ? repeatShort(o.repeatDays) : 'No limit');
 
 /// Figma Outing Card. Tapping it opens the outing.
-class OutingCardView extends StatelessWidget {
-  const OutingCardView(this.outing, {super.key, this.elevated = false});
+///
+/// White like every other card. With a mouse over it (laptops), it turns
+/// navy with white text, so it is clear which one a click will open.
+class OutingCardView extends StatefulWidget {
+  const OutingCardView(
+    this.outing, {
+    super.key,
+    this.elevated = false,
+    this.highlighted = false,
+    this.onHover,
+  });
 
   final Outing outing;
+
+  /// Shown navy as if the mouse were over it (its pin was picked on the map
+  /// beside the feed).
+  final bool highlighted;
+
+  /// Told when the mouse comes over the card and when it leaves.
+  final ValueChanged<bool>? onHover;
 
   /// Kept for the card that floats over the map. Every card now has the
   /// same hard shadow, so it changes nothing.
   final bool elevated;
 
   @override
+  State<OutingCardView> createState() => _OutingCardViewState();
+}
+
+class _OutingCardViewState extends State<OutingCardView> {
+  bool _hovered = false;
+
+  bool get _navy => _hovered || widget.highlighted;
+
+  void _setHovered(bool hovered) {
+    setState(() => _hovered = hovered);
+    widget.onHover?.call(hovered);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final repo = RepoScope.of(context);
-    final o = outing;
+    final o = widget.outing;
     final cost = costShort(o.estimatedCost);
+    // The card's colours, plain or under the mouse.
+    final ink = _navy ? AppColors.onSecondary : AppColors.onSurface;
+    final muted =
+        _navy ? AppColors.onSecondaryMuted : AppColors.onSurfaceVariant;
 
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => _setHovered(true),
+      onExit: (_) => _setHovered(false),
+      child: _card(context, repo, o, cost, ink, muted),
+    );
+  }
+
+  Widget _card(BuildContext context, Repo repo, Outing o, String? cost,
+      Color ink, Color muted) {
     return Stamp(
       onTap: () => context.push('/outings/${o.id}'),
+      color: _navy ? AppColors.secondary : AppColors.surface,
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -57,35 +102,36 @@ class OutingCardView extends StatelessWidget {
                   whenLabel(o.startsAt, repo.now),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.meta,
+                  style: AppText.meta.copyWith(color: muted),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          Text(o.what, style: AppText.cardTitle),
+          Text(o.what, style: AppText.cardTitle.copyWith(color: ink)),
           const SizedBox(height: 10),
           Row(
             children: [
-              const AppIcon(AppIcons.pin14, color: AppColors.onSurfaceVariant),
+              AppIcon(AppIcons.pin14, color: muted),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   '${o.placeName} · ${distanceLabel(repo.milesTo(o))}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.small,
+                  style: AppText.small.copyWith(color: muted),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          const DashedDivider(),
+          DashedDivider(
+              color: _navy ? AppColors.secondaryTrack : AppColors.divider),
           const SizedBox(height: 10),
           Row(
             children: [
               AvatarStack([
-                for (final id in o.memberIds.take(3)) repo.person(id).initials,
+                for (final id in o.memberIds.take(3)) repo.person(id),
               ]),
               const SizedBox(width: 8),
               Expanded(
@@ -93,17 +139,17 @@ class OutingCardView extends StatelessWidget {
                   goingLabel(repo, o),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.meta.copyWith(color: AppColors.onSurface),
+                  style: AppText.meta.copyWith(color: ink),
                 ),
               ),
               const SizedBox(width: 6),
-              Text(AppText.caps(spotsLabel(o)), style: AppText.tag),
+              Text(AppText.caps(spotsLabel(o)),
+                  style: AppText.tag.copyWith(color: ink)),
               if (cost != null) ...[
                 const SizedBox(width: 10),
                 Text(
                   AppText.caps(cost),
-                  style: AppText.tag
-                      .copyWith(color: AppColors.onSurfaceVariant),
+                  style: AppText.tag.copyWith(color: muted),
                 ),
               ],
             ],

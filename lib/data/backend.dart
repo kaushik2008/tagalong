@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../models/category.dart';
 import '../models/outing.dart';
 import 'places.dart';
@@ -82,11 +84,30 @@ abstract class Backend {
 
   // ---- Profile ------------------------------------------------------------
 
+  /// [socials] is the whole set of handles to show, keyed by network name
+  /// ("instagram", "x", ...). Null leaves them as they are.
   Future<void> updateProfile({
     required String name,
     required String year,
     required String major,
+    Map<String, String>? socials,
   });
+
+  /// Uploads a profile photo to the student's own folder and points their
+  /// profile at it. [replacing] is the photo they had before, if any; its
+  /// file is removed afterwards.
+  Future<void> setPhoto(
+    Uint8List bytes, {
+    required String contentType,
+    required String extension,
+    String? replacing,
+  });
+
+  /// Back to initials: clears the profile's photo and removes the file.
+  Future<void> removePhoto(String path);
+
+  /// The address a stored photo is fetched from.
+  String photoUrl(String path);
   Future<void> setNotifyChannel(NotifyChannel channel);
 
   /// Marks every unread notification of yours as read.

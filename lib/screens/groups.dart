@@ -11,6 +11,7 @@ import '../widgets/buttons.dart';
 import '../widgets/list_row.dart';
 import '../widgets/page.dart';
 import '../widgets/sheets.dart';
+import '../widgets/wide.dart';
 
 /// 06 Groups  ·  /groups
 class GroupsScreen extends StatefulWidget {
@@ -73,66 +74,74 @@ class _GroupsScreenState extends State<GroupsScreen> {
     return AppPage(
       children: [
         const PageTitle('Groups'),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: stampDecoration(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(AppText.caps('Have an invite code?'), style: AppText.tag),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      // A plain input: white, like every other field.
-                      decoration: stampDecoration(
-                          radius: 10, shadow: AppShadows.sm),
-                      child: TextField(
-                        controller: _code,
-                        style: AppText.bodyMedium,
-                        cursorColor: AppColors.secondary,
-                        textCapitalization: TextCapitalization.characters,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                              RegExp('[a-zA-Z0-9]')),
-                          LengthLimitingTextInputFormatter(6),
-                        ],
-                        onSubmitted: (_) => _join(),
-                        decoration: InputDecoration(
-                          isCollapsed: true,
-                          border: InputBorder.none,
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 12),
-                          hintText: 'Enter 6-character code',
-                          hintStyle: AppText.body
-                              .copyWith(color: AppColors.onSurfaceVariant),
+        // The code box and the Create button sit in the side column when
+        // the website is wide.
+        Aside(
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: stampDecoration(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(AppText.caps('Have an invite code?'), style: AppText.tag),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        // A plain input: white, like every other field.
+                        decoration: stampDecoration(
+                            radius: 10, shadow: AppShadows.sm),
+                        child: TextField(
+                          controller: _code,
+                          style: AppText.bodyMedium,
+                          cursorColor: AppColors.secondary,
+                          textCapitalization: TextCapitalization.characters,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                                RegExp('[a-zA-Z0-9]')),
+                            LengthLimitingTextInputFormatter(6),
+                          ],
+                          onSubmitted: (_) => _join(),
+                          decoration: InputDecoration(
+                            isCollapsed: true,
+                            border: InputBorder.none,
+                            contentPadding:
+                                const EdgeInsets.symmetric(vertical: 12),
+                            hintText: 'Enter 6-character code',
+                            hintStyle: AppText.body
+                                .copyWith(color: AppColors.onSurfaceVariant),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  AppButton.smallPrimary('Join', onPressed: _join),
-                ],
-              ),
-            ],
+                    const SizedBox(width: 10),
+                    AppButton.smallPrimary('Join', onPressed: _join),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
-        AppButton.secondary('+ Create a group', onPressed: _create),
+        Aside(
+          child: AppButton.secondary('+ Create a group', onPressed: _create),
+        ),
         Text('Your groups (${groups.length})', style: AppText.section),
         if (groups.isEmpty)
           const EmptyNote('You\'re not in a group yet. Create one for your '
               'floor, or join with a code.'),
-        for (final g in groups)
-          ListRow(
-            initials: g.shortLabel,
-            title: g.name,
-            subtitle: plural(g.memberCount, 'member') +
-                (g.isAdmin(repo.meId) ? ' · Admin' : ''),
-            trailing: 'View',
-            onTap: () => context.go('/groups/${g.id}'),
-          ),
+        Tiles([
+          for (final g in groups)
+            ListRow(
+              initials: g.shortLabel,
+              title: g.name,
+              subtitle: plural(g.memberCount, 'member') +
+                  (g.isAdmin(repo.meId) ? ' · Admin' : ''),
+              trailing: 'View',
+              onTap: () => context.go('/groups/${g.id}'),
+            ),
+        ], minWidth: 270, maxColumns: 2),
       ],
     );
   }

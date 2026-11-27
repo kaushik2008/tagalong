@@ -47,8 +47,10 @@ joins a group the demo student isn't in yet.
 | The pressed-in "stamp" effect, the navy highlight card | `lib/widgets/stamp.dart` |
 | A screen | `lib/screens/` — one file per Figma frame |
 | A reusable piece (outing card, chip, button, avatar, list row, bottom nav) | `lib/widgets/` |
+| How the website spreads out on a laptop (side menu, columns, map by the feed) | `lib/widgets/wide.dart`, `lib/widgets/side_nav.dart`, and `AppPage` in `lib/widgets/page.dart` |
+| Profile photo and social handles | `lib/widgets/profile_photo.dart`, `lib/widgets/socials.dart`, `lib/models/social.dart` |
 | The post/edit form fields | `lib/widgets/outing_form.dart` |
-| Routes and which screens show the bottom nav | `lib/router.dart` |
+| Routes and which screens show the bottom nav (or the side menu) | `lib/router.dart` |
 | What the app holds and how it stays in step with the server | `lib/data/repo.dart` |
 | A call to Supabase | `lib/data/supabase_backend.dart` — every one is in this file |
 | The notifications inbox | `lib/screens/notifications.dart` |
@@ -104,6 +106,28 @@ gets a notification (Android) and the request is listed at the top of your
 inbox, with the bell lit, until you answer. When the host accepts or
 declines, the person who asked gets a phone notification and a line in their
 inbox ("Alex accepted your request").
+
+**The feed:** every outing is the same white card under the heading; with
+a mouse over it a card turns navy. The time chips are Today, Tomorrow and
+This weekend. An outing stays listed for 2 hours after it starts, and those
+sit at the end under "Already started", after everything still to come.
+Profiles do the same with their Hosted and Joined lists: what is coming up
+first, then "Already happened".
+
+**Photo and handles:** in Settings (or the camera button on your own
+profile) you can add a profile photo, and any of Instagram, LinkedIn,
+TikTok, X / Twitter, Threads, Facebook and a free-form "Other". All of it is
+optional. Handles are typed as usernames ("@maya.r" and a pasted profile
+link both work) and show on your profile as buttons that open that page.
+Photos are JPG, PNG or WebP up to 2 MB, kept in a Supabase Storage bucket
+where each student can only write to their own folder.
+
+**On a laptop:** the website uses the whole window once it is 900 px wide: a
+side menu instead of the bottom tabs, the feed as a grid of cards with the
+map beside it (a card under the mouse lights up its pin, and clicking a pin
+lights up its card), and two columns on the other pages. The phone app, and
+the website on a phone, are unchanged: the wide layout only switches on in a
+browser (`Wide` in `lib/widgets/wide.dart`).
 
 **Distances:** "Nearest first" asks for your location the first time you tap
 it (the phone's, or the browser's on the web). Until you allow it, and

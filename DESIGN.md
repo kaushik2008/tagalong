@@ -160,13 +160,13 @@ The spacing is balanced to airy:
 - 16px padding inside cards
 - 32px between major sections, 14–16px between stacked cards
 
-Design phone-first at 390 wide. On the web build, center content in a column up to 600px wide.
+Design phone-first at 390 wide. On the web build, center content in a column up to 600px wide, except in a window 900px or wider: there the website uses the whole window, with a side menu in place of the bottom tab bar, cards in a grid, the map beside the feed, and two columns on the other pages. The phone app never does this.
 
 Typical screen order:
 1. Top bar with a bottom border, on the cream background
 2. Segmented tabs or a search field
 3. Horizontal chip rows
-4. One highlight card
+4. One highlight card (not on the feed: there every outing is a plain card)
 5. A stack of bordered cards
 6. The bottom tab bar
 
@@ -205,6 +205,7 @@ White, 2px navy border, 16px corners, 16px padding, hard-md shadow. Title in Fra
   - an avatar stack (28px rounded squares overlapping by 6px)
   - "Maya + 1 going"
   - on the right, `2 SPOTS LEFT` and the cost (`FREE` or `~$6`), both label-sm.
+- **Under the mouse** (laptops): the card turns navy with white text, so it is clear which one a click opens. It is white again when the mouse leaves.
 
 ### Highlight card (the loud surface)
 Navy fill, white text, 20px corners, hard-md shadow, at most one per screen. A faint grid of white 2px dots fills the top-right 128×128 corner at 20% opacity, like printer's halftone.
@@ -225,7 +226,7 @@ On Feed it shows the next outing. On Outing detail it's "Who's going · 4 of 6" 
 - **Icon button:** 44×44, white, hard-sm.
 
 ### Chips and filters
-- **Time filters** (Now, Tonight, Tomorrow, This weekend): white chip; selected chip is navy with white text.
+- **Time filters** (Today, Tomorrow, This weekend): white chip; selected chip is navy with white text.
 - **Category filters:** white chip with an 8px category-color dot; **selected chip is filled with the category's own color, uses its `on-cat-*` text color, and shows a check icon in place of the dot.** The check means the selection doesn't rely on color alone.
 - Chip rows scroll horizontally and bleed past the right margin.
 

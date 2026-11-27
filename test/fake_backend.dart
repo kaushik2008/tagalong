@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:tagalong_app/data/backend.dart';
 import 'package:tagalong_app/data/places.dart';
@@ -16,6 +17,11 @@ import 'package:tagalong_app/models/outing.dart';
 Map<String, dynamic> loadFixture() =>
     jsonDecode(File('test/fixtures/what_maya_sees.json').readAsStringSync())
         as Map<String, dynamic>;
+
+/// A real picture, as small as one gets: a 1 x 1 PNG.
+final tinyPng = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA'
+    '60e6kgAAAABJRU5ErkJggg==');
 
 /// The moment the fixture was generated. Its outings were seeded relative to
 /// this, so tests use it as "now".
@@ -135,7 +141,15 @@ class FakeBackend implements Backend {
           (q.categories.isEmpty ||
               q.categories.any((c) => c.name == o['category']));
     }).toList()
-      ..sort((a, b) => startOf(a).compareTo(startOf(b)));
+      // Like feed_outings(): still to come first, then already started.
+      ..sort((a, b) {
+        final aStarted = !startOf(a).isAfter(fixtureNow);
+        final bStarted = !startOf(b).isAfter(fixtureNow);
+        if (aStarted != bStarted) return aStarted ? 1 : -1;
+        return aStarted
+            ? startOf(b).compareTo(startOf(a))
+            : startOf(a).compareTo(startOf(b));
+      });
     return [for (final o in matching) o['id'] as String];
   }
 
@@ -144,13 +158,44 @@ class FakeBackend implements Backend {
     required String name,
     required String year,
     required String major,
+    Map<String, String>? socials,
   }) async {
-    _did('updateProfile $name|$year|$major');
-    (rows['me'] as Map<String, dynamic>)
+    _did('updateProfile $name|$year|$major'
+        '${socials == null ? '' : '|${jsonEncode(socials)}'}');
+    final me = rows['me'] as Map<String, dynamic>
       ..['name'] = name
       ..['year'] = year
       ..['major'] = major;
+    if (socials != null) me['socials'] = socials;
   }
+
+  /// The pictures "uploaded", by where they were put.
+  final photos = <String, Uint8List>{};
+  int _photoNumber = 0;
+
+  @override
+  Future<void> setPhoto(
+    Uint8List bytes, {
+    required String contentType,
+    required String extension,
+    String? replacing,
+  }) async {
+    _did('setPhoto $contentType ${bytes.length} bytes replacing=$replacing');
+    final path = '$meId/${++_photoNumber}.$extension';
+    photos[path] = bytes;
+    photos.remove(replacing);
+    (rows['me'] as Map<String, dynamic>)['photo_path'] = path;
+  }
+
+  @override
+  Future<void> removePhoto(String path) async {
+    _did('removePhoto $path');
+    photos.remove(path);
+    (rows['me'] as Map<String, dynamic>)['photo_path'] = null;
+  }
+
+  @override
+  String photoUrl(String path) => 'https://photos.test/$path';
 
   @override
   Future<void> setNotifyChannel(NotifyChannel channel) async =>

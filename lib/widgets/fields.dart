@@ -45,6 +45,7 @@ class AppTextField extends StatelessWidget {
     this.textCapitalization = TextCapitalization.sentences,
     this.prefix,
     this.autofocus = false,
+    this.autocorrect = true,
   });
 
   final String? label;
@@ -59,6 +60,9 @@ class AppTextField extends StatelessWidget {
   final Widget? prefix;
   final bool autofocus;
 
+  /// Off for handles and codes, which a phone's keyboard would "fix".
+  final bool autocorrect;
+
   @override
   Widget build(BuildContext context) {
     final input = Container(
@@ -71,6 +75,8 @@ class AppTextField extends StatelessWidget {
             child: TextField(
               controller: controller,
               autofocus: autofocus,
+              autocorrect: autocorrect,
+              enableSuggestions: autocorrect,
               keyboardType: keyboardType,
               textCapitalization: textCapitalization,
               inputFormatters: [

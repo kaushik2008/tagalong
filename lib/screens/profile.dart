@@ -12,8 +12,11 @@ import '../widgets/buttons.dart';
 import '../widgets/outing_card.dart';
 import '../widgets/page.dart';
 import '../widgets/pick_chip.dart';
+import '../widgets/profile_photo.dart';
 import '../widgets/segmented_tabs.dart';
 import '../widgets/sheets.dart';
+import '../widgets/socials.dart';
+import '../widgets/wide.dart';
 
 /// 08 Profile  ·  /me (your own) and /people/:id (another student)
 class ProfileScreen extends StatefulWidget {
@@ -60,8 +63,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final blocked = repo.blockedIds.contains(id);
     final mutual = isMe ? 0 : repo.mutualFriendCount(id);
     final outings = _tab == 0 ? repo.hostedBy(id) : repo.joinedBy(id);
+    final upcoming = [
+      for (final o in outings)
+        if (!repo.hasStarted(o)) o,
+    ];
+    final past = [
+      for (final o in outings)
+        if (repo.hasStarted(o)) o,
+    ];
 
+    // When the website is wide: who they are on the left, their outings in
+    // a grid on the right.
     return AppPage(
+      asideFirst: true,
+      mainFlex: 5,
+      asideFlex: 3,
       children: [
         TopBar(
           title: 'Profile',
@@ -72,9 +88,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               : TextAction('Report',
                   onPressed: () => _showSafetyMenu(context, repo, p)),
         ),
-        Column(
+        Aside(
+          child: Column(
           children: [
-            Avatar(p.initials, size: 84, radius: 42),
+            // Your own has a camera button for changing the photo.
+            if (isMe)
+              const MyAvatar()
+            else
+              PersonAvatar(p, size: 84, radius: 42),
             const SizedBox(height: 6),
             Text(p.name, textAlign: TextAlign.center, style: AppText.h2),
             if (p.yearAndMajor.isNotEmpty) ...[
@@ -89,10 +110,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ],
           ],
+          ),
         ),
-        if (!isMe) _FriendButton(person: p, blocked: blocked),
+        // Where else to find them, if they chose to say.
+        if (p.socials.isNotEmpty)
+          Aside(child: SocialLinks(p))
+        else if (isMe)
+          Aside(
+            child: Center(
+              child: TextAction(
+                'Add your socials',
+                onPressed: () => context.push('/settings'),
+              ),
+            ),
+          ),
+        if (!isMe) Aside(child: _FriendButton(person: p, blocked: blocked)),
         if (isMe && repo.myGroups.isNotEmpty)
-          Wrap(
+          Aside(
+            child: Wrap(
             alignment: WrapAlignment.center,
             spacing: 8,
             runSpacing: 8,
@@ -103,15 +138,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: LabelTag(g.name),
                 ),
             ],
+            ),
           ),
-        Row(
-          children: [
-            _Stat(repo.hostedCount(id), 'Hosted'),
-            const SizedBox(width: 10),
-            _Stat(repo.joinedCount(id), 'Joined'),
-            const SizedBox(width: 10),
-            _Stat(repo.friendCount(id), 'Friends'),
-          ],
+        Aside(
+          child: Row(
+            children: [
+              _Stat(repo.hostedCount(id), 'Hosted'),
+              const SizedBox(width: 10),
+              _Stat(repo.joinedCount(id), 'Joined'),
+              const SizedBox(width: 10),
+              _Stat(repo.friendCount(id), 'Friends'),
+            ],
+          ),
         ),
         SegmentedTabs(
           labels: const ['Hosted', 'Joined'],
@@ -130,8 +168,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               : (isMe
                   ? 'Outings you join show up here.'
                   : 'No joined outings you can see.')),
-        if (!blocked)
-          for (final o in outings) OutingCardView(o),
+        // What is coming up first; what is already over goes below it.
+        if (!blocked && upcoming.isNotEmpty)
+          Tiles([for (final o in upcoming) OutingCardView(o)], maxColumns: 2),
+        if (!blocked && past.isNotEmpty) ...[
+          Text(
+            AppText.caps('Already happened'),
+            semanticsLabel: 'Already happened',
+            style: AppText.label,
+          ),
+          Tiles([for (final o in past) OutingCardView(o)], maxColumns: 2),
+        ],
       ],
     );
   }

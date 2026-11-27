@@ -114,7 +114,10 @@ class SupabaseBackend implements Backend {
             .toIso8601String();
         final rows = await Future.wait<dynamic>([
           _client.rpc('get_my_profile'),
-          _client.from('profiles').select('id,name,year,major').limit(1000),
+          _client
+              .from('profiles')
+              .select('id,name,year,major,photo_path,socials')
+              .limit(1000),
           _client
               .from('groups')
               .select('id,name,invite_code,group_members(user_id,role,joined_at)'),
@@ -225,12 +228,71 @@ class SupabaseBackend implements Backend {
     required String name,
     required String year,
     required String major,
+    Map<String, String>? socials,
   }) =>
       _guard(() => _client.from('profiles').update({
             'name': name.trim(),
             'year': year.isEmpty ? null : year,
             'major': major.trim(),
+            'socials': ?socials,
           }).eq('id', _myId));
+
+  /// The storage bucket profile photos live in. Each student can write only
+  /// to the folder named after their own id (see the migrations).
+  static const _photos = 'avatars';
+
+  @override
+  Future<void> setPhoto(
+    Uint8List bytes, {
+    required String contentType,
+    required String extension,
+    String? replacing,
+  }) =>
+      _guard(() async {
+        // A new name every time, so no device keeps showing the old picture.
+        final path =
+            '$_myId/${DateTime.now().millisecondsSinceEpoch}.$extension';
+        await _client.storage.from(_photos).uploadBinary(
+              path,
+              bytes,
+              fileOptions: FileOptions(
+                contentType: contentType,
+                // The file never changes, so browsers may keep it.
+                cacheControl: '31536000',
+              ),
+            );
+        try {
+          await _client
+              .from('profiles')
+              .update({'photo_path': path}).eq('id', _myId);
+        } catch (_) {
+          // Don't leave a file nothing points to.
+          await _removeFile(path);
+          rethrow;
+        }
+        if (replacing != null) await _removeFile(replacing);
+      });
+
+  @override
+  Future<void> removePhoto(String path) => _guard(() async {
+        await _client
+            .from('profiles')
+            .update({'photo_path': null}).eq('id', _myId);
+        await _removeFile(path);
+      });
+
+  /// Tidying up, so it never fails the change it follows.
+  Future<void> _removeFile(String path) async {
+    try {
+      await _client.storage.from(_photos).remove([path]);
+    } catch (e) {
+      debugPrint('Could not remove the photo file $path: $e');
+    }
+  }
+
+  @override
+  String photoUrl(String path) =>
+      _client.storage.from(_photos).getPublicUrl(path);
 
   @override
   Future<void> setNotifyChannel(NotifyChannel channel) => _guard(() => _client
@@ -482,6 +544,14 @@ class SupabaseBackend implements Backend {
       throw RuleError(ours
           ? e.message
           : 'That didn\'t work. Try again. (${e.code}: ${e.message})');
+    } on StorageException catch (e) {
+      debugPrint('Storage said no: ${e.statusCode} ${e.message}');
+      final text = e.message.toLowerCase();
+      throw RuleError(text.contains('size') || e.statusCode == '413'
+          ? 'That photo is too large. Pick one under 2 MB.'
+          : text.contains('mime')
+              ? 'Pick a JPG, PNG or WebP photo.'
+              : 'Couldn\'t upload that photo. Try again.');
     } on AuthException catch (e) {
       throw RuleError(_signInMessage(e));
     } on FunctionException catch (e) {

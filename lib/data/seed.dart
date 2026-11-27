@@ -2,6 +2,7 @@ import '../models/category.dart';
 import '../models/group.dart';
 import '../models/outing.dart';
 import '../models/person.dart';
+import '../models/social.dart';
 import 'places.dart';
 import 'repo.dart';
 
@@ -11,7 +12,7 @@ const demoUserEmail = 'kaushik@berkeley.edu';
 
 /// Demo data: the people, groups and outings from the Figma frames plus
 /// enough extra outings to fill every category. Times are set relative to
-/// "now" so Tonight, Tomorrow and This weekend always have something.
+/// "now" so Today, Tomorrow and This weekend always have something.
 /// Edit freely; nothing else depends on the specific entries.
 void seedDemoData(Repo repo) {
   final now = repo.now;
@@ -40,6 +41,19 @@ void seedDemoData(Repo repo) {
   person('aisha', 'Aisha Khan', '3rd year', 'Public Health');
   person('ben', 'Ben Carter', '1st year', 'Statistics');
   person('tessa', 'Tessa Wong', '2nd year', 'Business');
+
+  // A few of them list where else to find them. Most list nothing, and
+  // nobody has to.
+  repo.people['maya']!.socials = {
+    SocialNetwork.instagram: 'tagalong.demo.maya',
+    SocialNetwork.linkedin: 'tagalong-demo-maya',
+  };
+  repo.people['jordan']!.socials = {
+    SocialNetwork.instagram: 'tagalong.demo.jordan',
+    SocialNetwork.x: 'tagalong_jordan',
+    SocialNetwork.other: 'Discord: jordan.tagalong',
+  };
+  repo.people['priya']!.socials = {SocialNetwork.tiktok: 'tagalong.demo.priya'};
 
   // ---- Friends ------------------------------------------------------------
   for (final id in ['jordan', 'priya', 'elena', 'noah', 'zoe', 'ben']) {

@@ -36,7 +36,7 @@ class RequestCard extends StatelessWidget {
             onTap: () => context.push('/people/${p.id}'),
             child: Row(
               children: [
-                Avatar(p.initials, size: 40),
+                PersonAvatar(p, size: 40),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

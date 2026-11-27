@@ -8,8 +8,10 @@ import '../models/category.dart';
 import '../models/group.dart';
 import '../models/outing.dart';
 import '../models/person.dart';
+import '../models/social.dart';
 import '../services/location.dart';
 import '../util/format.dart';
+import '../util/photo.dart';
 import 'backend.dart';
 import 'places.dart';
 import 'rule_error.dart';
@@ -22,18 +24,16 @@ export 'rule_error.dart';
 /// or after `from` and before `to`. Demo mode filters with it directly;
 /// connected mode sends it to feed_outings(), so both agree.
 ///
-///   Now           anything starting within the next 2 hours
-///   Tonight       today from 5 PM to midnight
+///   Today         anything from now until midnight, plus what has just
+///                 started (outings stay listed for 2 hours)
 ///   Tomorrow      all of tomorrow
 ///   This weekend  the coming Saturday and Sunday, or what's left of them
 ({DateTime? from, DateTime? to}) timeWindow(TimeFilter filter, DateTime now) {
   DateTime day(int daysAhead, [int hour = 0]) =>
       DateTime(now.year, now.month, now.day + daysAhead, hour);
   switch (filter) {
-    case TimeFilter.now:
-      return (from: null, to: now.add(const Duration(hours: 2)));
-    case TimeFilter.tonight:
-      return (from: day(0, 17), to: day(1));
+    case TimeFilter.today:
+      return (from: null, to: day(1));
     case TimeFilter.tomorrow:
       return (from: day(1), to: day(2));
     case TimeFilter.weekend:
@@ -240,22 +240,98 @@ class Repo extends ChangeNotifier {
   }
 
   /// profiles update. Row-level security limits it to your own row.
+  ///
+  /// [socials] is what was typed for each network; a blank one is left off
+  /// the profile. Null leaves the handles as they are (profile setup).
   Future<void> updateProfile({
     required String name,
     required String year,
     required String major,
+    Map<SocialNetwork, String>? socials,
   }) async {
     if (name.trim().isEmpty) throw RuleError('Add your name.');
+    final handles = socials == null ? null : cleanSocials(socials);
     if (!isDemo) {
-      await _send((b) => b.updateProfile(name: name, year: year, major: major));
+      await _send((b) => b.updateProfile(
+            name: name,
+            year: year,
+            major: major,
+            socials: handles == null ? null : socialsToJson(handles),
+          ));
       return;
     }
     me
       ..name = name.trim()
       ..year = year
       ..major = major.trim();
+    if (handles != null) me.socials = handles;
     _changed();
   }
+
+  /// Turns what was typed into handles: "@maya.r" and a pasted profile link
+  /// both become "maya.r", and blank fields are dropped. Says which one is
+  /// wrong when it can't be a handle.
+  static Map<SocialNetwork, String> cleanSocials(
+      Map<SocialNetwork, String> typed) {
+    final result = <SocialNetwork, String>{};
+    for (final network in SocialNetwork.values) {
+      final text = (typed[network] ?? '').trim();
+      if (text.isEmpty) continue;
+      final value = network.valueFrom(text);
+      if (value == null) {
+        throw RuleError(network == SocialNetwork.other
+            ? 'Keep "Other" under 100 characters.'
+            : 'That ${network.label} handle doesn\'t look right. Use just '
+                'the username: letters, numbers, dots, dashes and '
+                'underscores.');
+      }
+      result[network] = value;
+    }
+    return result;
+  }
+
+  /// Where a person's photo is fetched from. Null when they have none (or
+  /// in demo mode, where a picked photo is kept on the [Person] itself).
+  String? photoUrl(Person person) {
+    final path = person.photoPath;
+    return path == null ? null : _backend?.photoUrl(path);
+  }
+
+  /// Puts [bytes] up as your profile photo. JPG, PNG or WebP, up to 2 MB.
+  Future<void> setPhoto(Uint8List bytes) async {
+    final type = photoType(bytes);
+    if (type == null) throw RuleError('Pick a JPG, PNG or WebP photo.');
+    if (bytes.length > maxPhotoBytes) {
+      throw RuleError('That photo is too large. Pick one under 2 MB.');
+    }
+    if (isDemo) {
+      me.photoBytes = bytes;
+      _changed();
+      return;
+    }
+    final before = me.photoPath;
+    await _send((b) => b.setPhoto(
+          bytes,
+          contentType: type.mime,
+          extension: type.extension,
+          replacing: before,
+        ));
+  }
+
+  /// Takes your photo down; your initials are shown again.
+  Future<void> removePhoto() async {
+    if (isDemo) {
+      me.photoBytes = null;
+      _changed();
+      return;
+    }
+    final path = me.photoPath;
+    if (path == null) return;
+    await _send((b) => b.removePhoto(path));
+  }
+
+  /// Whether you have a photo up.
+  bool get hasPhoto => me.photoPath != null || me.photoBytes != null;
 
   /// verify-phone, step 1: texts a one-time code to the number.
   Future<void> startPhoneCheck(String number) async {
@@ -928,6 +1004,22 @@ class Repo extends ChangeNotifier {
   bool isUpcoming(Outing o) =>
       !o.cancelled && o.startsAt.isAfter(now.subtract(const Duration(hours: 2)));
 
+  /// It has started, or is over. These go to the end of every list, after
+  /// everything still to come. (The feed keeps a started outing for 2
+  /// hours; a profile keeps the ones that are over.)
+  bool hasStarted(Outing o) => !o.startsAt.isAfter(now);
+
+  /// The order every list of outings is in: what is still to come first,
+  /// soonest first; then what has started or is over, the latest first.
+  int _upcomingFirst(Outing a, Outing b) {
+    final aStarted = hasStarted(a);
+    final bStarted = hasStarted(b);
+    if (aStarted != bStarted) return aStarted ? 1 : -1;
+    return aStarted
+        ? b.startsAt.compareTo(a.startsAt)
+        : a.startsAt.compareTo(b.startsAt);
+  }
+
   bool matchesTime(Outing o, TimeFilter filter) {
     final window = timeWindow(filter, now);
     final from = window.from;
@@ -1024,22 +1116,27 @@ class Repo extends ChangeNotifier {
       if (friendsGoing && friendsGoingCount(o) == 0) return false;
       return true;
     }).toList();
-    if (sort == FeedSort.nearest) {
-      result.sort((a, b) => milesTo(a).compareTo(milesTo(b)));
-    } else {
-      result.sort((a, b) => a.startsAt.compareTo(b.startsAt));
-    }
+    // The same order feed_outings() uses: what is still to come first
+    // (soonest or nearest), then what has already started, latest first.
+    result.sort((a, b) {
+      if (sort == FeedSort.nearest && hasStarted(a) == hasStarted(b)) {
+        final byDistance = milesTo(a).compareTo(milesTo(b));
+        if (byDistance != 0) return byDistance;
+      }
+      return _upcomingFirst(a, b);
+    });
     return result;
   }
 
   List<Outing> groupOutings(String groupId) => outings
       .where((o) => o.groupIds.contains(groupId) && isUpcoming(o) && canSee(o))
       .toList()
-    ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    ..sort(_upcomingFirst);
 
+  /// A profile's outings: the ones coming up, then the ones that are over.
   List<Outing> _visibleSorted(bool Function(Outing) test) =>
       outings.where((o) => !o.cancelled && test(o) && canSee(o)).toList()
-        ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+        ..sort(_upcomingFirst);
 
   List<Outing> hostedBy(String id) => _visibleSorted((o) => o.hostId == id);
   List<Outing> joinedBy(String id) =>

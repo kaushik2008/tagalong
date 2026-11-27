@@ -15,7 +15,7 @@ import 'screens/outing_detail.dart';
 import 'screens/post_outing.dart';
 import 'screens/profile.dart';
 import 'screens/settings.dart';
-import 'widgets/bottom_nav.dart';
+import 'widgets/side_nav.dart';
 
 /// Every route in the app. The same paths are web URLs in the browser and
 /// screens on phones.
@@ -38,6 +38,8 @@ import 'widgets/bottom_nav.dart';
 GoRouter createRouter(Repo repo) {
   // Tabs switch without a slide animation.
   Page<void> tab(Widget child) => NoTransitionPage(child: child);
+  Widget framed(GoRouterState state, Widget child) =>
+      WideFrame(location: state.uri.path, child: child);
 
   return GoRouter(
     initialLocation: '/',
@@ -65,12 +67,11 @@ GoRouter createRouter(Repo repo) {
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
 
-      // Screens that show the bottom navigation.
+      // Screens that show the bottom navigation (the side menu when the
+      // website is wide).
       ShellRoute(
-        builder: (context, state, child) => Scaffold(
-          body: child,
-          bottomNavigationBar: BottomNav(location: state.uri.path),
-        ),
+        builder: (context, state, child) =>
+            ShellFrame(location: state.uri.path, child: child),
         routes: [
           GoRoute(path: '/', pageBuilder: (_, _) => tab(const FeedScreen())),
           GoRoute(path: '/map', pageBuilder: (_, _) => tab(const MapScreen())),
@@ -98,24 +99,28 @@ GoRouter createRouter(Repo repo) {
         ],
       ),
 
-      // Full-screen pages.
-      GoRoute(path: '/new', builder: (_, _) => const PostOutingScreen()),
+      // Full-screen pages. (When the website is wide they keep the side
+      // menu; on a phone the frame adds nothing.)
+      GoRoute(path: '/new', builder: (_, state) => framed(state, const PostOutingScreen())),
       GoRoute(
         path: '/outings/:id',
-        builder: (_, state) =>
-            OutingDetailScreen(outingId: state.pathParameters['id']!),
+        builder: (_, state) => framed(state,
+            OutingDetailScreen(outingId: state.pathParameters['id']!)),
         routes: [
           GoRoute(
             path: 'edit',
-            builder: (_, state) =>
-                EditOutingScreen(outingId: state.pathParameters['id']!),
+            builder: (_, state) => framed(state,
+                EditOutingScreen(outingId: state.pathParameters['id']!)),
           ),
         ],
       ),
-      GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+      GoRoute(
+        path: '/settings',
+        builder: (_, state) => framed(state, const SettingsScreen()),
+      ),
       GoRoute(
         path: '/notifications',
-        builder: (_, _) => const NotificationsScreen(),
+        builder: (_, state) => framed(state, const NotificationsScreen()),
       ),
       GoRoute(
         path: '/join/:code',

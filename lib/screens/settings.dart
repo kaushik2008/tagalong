@@ -1,16 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/repo_scope.dart';
+import '../models/social.dart';
 import '../theme.dart';
 import '../widgets/buttons.dart';
 import '../widgets/list_row.dart';
 import '../widgets/notify_preference.dart';
 import '../widgets/page.dart';
+import '../widgets/profile_photo.dart';
 import '../widgets/sheets.dart';
+import '../widgets/socials.dart';
 import '../widgets/stamp.dart';
+import '../widgets/wide.dart';
 import 'onboarding.dart';
 
-/// Notification preference, phone number and profile details  ·  /settings
+/// Notification preference, phone number and profile details (photo, name,
+/// year, major, social handles)  ·  /settings
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -21,6 +26,10 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   final _name = TextEditingController();
   final _major = TextEditingController();
+  final _socials = {
+    for (final network in SocialNetwork.values)
+      network: TextEditingController(),
+  };
   String _year = '';
   bool _loaded = false;
 
@@ -33,12 +42,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _name.text = me.name;
     _major.text = me.major;
     _year = me.year;
+    _showSavedSocials();
+  }
+
+  /// Puts the handles as saved into the fields ("@maya.r" typed, "maya.r"
+  /// kept).
+  void _showSavedSocials() {
+    final saved = RepoScope.read(context).me.socials;
+    for (final network in SocialNetwork.values) {
+      _socials[network]!.text = saved[network] ?? '';
+    }
   }
 
   @override
   void dispose() {
     _name.dispose();
     _major.dispose();
+    for (final c in _socials.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -47,9 +69,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final ok = await tryRule(
       context,
       () => repo.updateProfile(
-          name: _name.text, year: _year, major: _major.text),
+        name: _name.text,
+        year: _year,
+        major: _major.text,
+        socials: {
+          for (final network in SocialNetwork.values)
+            network: _socials[network]!.text,
+        },
+      ),
     );
-    if (ok && mounted) toast(context, 'Profile saved.');
+    if (ok && mounted) {
+      _showSavedSocials();
+      toast(context, 'Profile saved.');
+    }
   }
 
   Future<void> _signOut() async {
@@ -68,33 +100,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!repo.signedIn) return const SizedBox.shrink();
     final blocked = repo.blockedIds.map(repo.person).toList();
 
+    final wide = Wide.of(context);
+
+    // When the website is wide: your profile on the left; notifications,
+    // blocked students and Sign out on the right.
     return AppPage(
       gap: 20,
       children: [
         const TopBar(title: 'Settings'),
-        const NotifyPreference(),
-        const DashedDivider(color: AppColors.onSurfaceVariant),
+        const Aside(child: NotifyPreference()),
+        if (!wide) const DashedDivider(color: AppColors.onSurfaceVariant),
+        const PhotoSetting(),
         ProfileFields(
           name: _name,
           major: _major,
           year: _year,
           onYearChanged: (y) => setState(() => _year = y),
         ),
+        SocialFields(_socials),
         AppButton.primary('Save profile', onPressed: _save),
         if (blocked.isNotEmpty) ...[
-          Text('Blocked', style: AppText.section),
+          Aside(child: Text('Blocked', style: AppText.section)),
           for (final p in blocked)
-            ListRow(
-              initials: p.initials,
-              title: p.name,
-              subtitle: 'You don\'t see their outings',
-              trailing: 'Unblock',
-              onTrailingTap: () =>
-                  tryRule(context, () => repo.unblockUser(p.id)),
+            Aside(
+              child: ListRow(
+                person: p,
+                title: p.name,
+                subtitle: 'You don\'t see their outings',
+                trailing: 'Unblock',
+                onTrailingTap: () =>
+                    tryRule(context, () => repo.unblockUser(p.id)),
+              ),
             ),
         ],
-        Text('Signed in as ${repo.me.email}', style: AppText.caption),
-        AppButton.danger('Sign out', onPressed: _signOut),
+        Aside(
+          child: Text('Signed in as ${repo.me.email}', style: AppText.caption),
+        ),
+        Aside(child: AppButton.danger('Sign out', onPressed: _signOut)),
       ],
     );
   }

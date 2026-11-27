@@ -14,6 +14,7 @@ import 'friend_picker.dart';
 import 'pick_chip.dart';
 import 'sheets.dart';
 import 'stamp.dart';
+import 'wide.dart';
 
 /// The fields shared by "New outing" and "Edit outing".
 /// Calls [onSubmit] with a filled-in [OutingDraft] when the button is tapped.
@@ -453,6 +454,30 @@ class _OutingFormState extends State<OutingForm> {
         onPressed: widget.busy ? null : _submit,
       ),
     ];
+
+    Widget column(List<Widget> items) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0) const SizedBox(height: 20),
+              items[i],
+            ],
+          ],
+        );
+
+    // The website on a laptop: what, where and when on the left; size,
+    // cost, who sees it and the button on the right.
+    if (Wide.of(context)) {
+      final split = widget.showCategory ? 4 : 3;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: column(sections.sublist(0, split))),
+          const SizedBox(width: 40),
+          Expanded(child: column(sections.sublist(split))),
+        ],
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -3,10 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../data/repo.dart';
 import '../data/repo_scope.dart';
 import '../data/seed.dart';
+import '../models/category.dart';
 import '../theme.dart';
 import '../widgets/buttons.dart';
 import '../widgets/fields.dart';
+import '../widgets/pick_chip.dart';
 import '../widgets/sheets.dart';
+import '../widgets/wide.dart';
 
 /// 01 Sign in  ·  /login
 class LoginScreen extends StatelessWidget {
@@ -19,7 +22,7 @@ class LoginScreen extends StatelessWidget {
     final busy = repo.restoring || repo.loading;
     final error = repo.signInError;
 
-    return Scaffold(
+    final signIn = Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: Center(
@@ -100,6 +103,83 @@ class LoginScreen extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+    if (!Wide.of(context)) return signIn;
+
+    // The website on a laptop: what TagAlong is on the left, sign-in on the
+    // right. (Material gives the left half's text its style.)
+    return Material(
+      color: AppColors.background,
+      child: Row(
+        children: [
+          const Expanded(child: _BrandPanel()),
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: signIn,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The navy half of the wide sign-in page.
+class _BrandPanel extends StatelessWidget {
+  const _BrandPanel();
+
+  @override
+  Widget build(BuildContext context) {
+    final big = AppText.display.copyWith(
+      fontSize: 64,
+      height: 1.05,
+      color: AppColors.onSecondary,
+    );
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.secondary,
+        border: Border(right: appBorderSide),
+      ),
+      padding: const EdgeInsets.all(56),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(AppText.caps('Berkeley students only'),
+              style: AppText.label.copyWith(color: AppColors.primary)),
+          const SizedBox(height: 14),
+          Text.rich(
+            TextSpan(
+              style: big,
+              children: [
+                const TextSpan(text: 'Going somewhere?\nBring '),
+                TextSpan(
+                  text: 'someone.',
+                  style: Flourish.italic(big).copyWith(color: AppColors.primary),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Post what you\'re up to, see what others are doing, and tag '
+            'along.',
+            style: AppText.body.copyWith(
+              fontSize: 18,
+              color: AppColors.onSecondaryMuted,
+            ),
+          ),
+          const SizedBox(height: 28),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [for (final c in Category.values) CategoryTag(c)],
+          ),
+        ],
       ),
     );
   }

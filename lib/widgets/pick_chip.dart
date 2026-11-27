@@ -4,6 +4,7 @@ import '../models/category.dart';
 import '../theme.dart';
 import 'app_icon.dart';
 import 'stamp.dart';
+import 'wide.dart';
 
 /// Figma Chip/Default and Chip/Selected.
 ///
@@ -92,6 +93,10 @@ class ChipScroller extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The website on a laptop has the room to show every chip.
+    if (Wide.of(context)) {
+      return Wrap(spacing: 8, runSpacing: 10, children: children);
+    }
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       // Room below for the chips' shadows, which a scroll view would cut off.
