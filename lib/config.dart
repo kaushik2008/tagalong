@@ -36,8 +36,7 @@ abstract final class AppConfig {
     return 'tagalong://app';
   }
 
-  /// The phone layout is centered in a column at most this wide (a phone's
-  /// browser, a narrow window). The website in a laptop-sized window uses
-  /// the whole window instead: see lib/widgets/wide.dart.
+  /// The phone app is centered in a column at most this wide (on a tablet).
+  /// The website fills its window instead: see lib/widgets/wide.dart.
   static const maxContentWidth = 600.0;
 }

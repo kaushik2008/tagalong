@@ -95,6 +95,14 @@ void main() {
       expect(outing('Dinner at Crossroads').estimatedCost, isNull);
     });
 
+    test('an outing says when it ends, if its host did', () {
+      final review = outing('CS 61A midterm review');
+      expect(review.endsAt!.difference(review.startsAt),
+          const Duration(hours: 2));
+      expect(review.hasEndTime, isTrue);
+      expect(outing('Dinner at Crossroads').endsAt, isNull);
+    });
+
     test('the server already left out what Maya may not see', () {
       // She blocked Liam, so his basketball outing never arrives.
       expect(s.outings.where((o) => o.hostId == id('Liam Okafor')), isEmpty);
@@ -639,6 +647,24 @@ void main() {
         ..startsAt = fixtureNow.add(const Duration(hours: 5)));
       expect(created.requiresApproval, isTrue);
       expect(fake.calls, contains('create_outing Quiet study table'));
+    });
+
+    test('posting sends the end, when the host gave one', () async {
+      final (repo, _) = await _signedIn();
+      final start = fixtureNow.add(const Duration(hours: 3));
+      // A range of dates with no end time.
+      final trip = await repo.createOuting(OutingDraft()
+        ..what = 'Tahoe weekend'
+        ..category = Category.trips
+        ..placeName = 'Leaving from Unit 2'
+        ..startsAt = start
+        ..endsAt = start.add(const Duration(days: 2))
+        ..hasEndTime = false);
+      expect(trip.endsAt, start.add(const Duration(days: 2)));
+      expect(trip.hasEndTime, isFalse);
+      expect(trip.isMultiDay, isTrue);
+      // It stays in the feed until it ends, not just for 2 hours.
+      expect(trip.listedUntil, trip.endsAt);
     });
   });
 

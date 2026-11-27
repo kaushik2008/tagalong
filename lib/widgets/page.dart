@@ -20,10 +20,11 @@ void goBack(BuildContext context) {
 /// sections.
 ///
 /// That is the phone layout. When the website is wide (see [Wide]), the
-/// first child stays across the top as the page's heading and the rest
-/// splits into two columns: children wrapped in [Aside] go to the side
-/// column, everything else to the main one, and a [Tiles] run spreads into
-/// a grid. A page with no [Aside] children is one full-width column.
+/// page fills the window: a [Tiles] run spreads into a grid, and where
+/// there is room for two columns the first child stays across the top as
+/// the page's heading while children wrapped in [Aside] move to a side
+/// column. In a narrower window, and on a page with no [Aside] children,
+/// it is one column in the order written.
 class AppPage extends StatelessWidget {
   const AppPage({
     super.key,
@@ -90,11 +91,14 @@ class AppPage extends StatelessWidget {
   }
 
   Widget _wide(BuildContext context) {
+    final twoColumns = Wide.columns(context);
+    final gutter = Wide.gutter(context);
     final main = <Widget>[];
     final side = <Widget>[];
     for (final child in children.skip(1)) {
       if (child is Aside) {
-        side.add(child.child);
+        // Without room for a side column it stays where it is in the list.
+        (twoColumns ? side : main).add(child.child);
       } else {
         main.add(child);
       }
@@ -117,7 +121,7 @@ class AppPage extends StatelessWidget {
       body: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(40, 28, 40, 48),
+          padding: EdgeInsets.fromLTRB(gutter, 28, gutter, 48),
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(

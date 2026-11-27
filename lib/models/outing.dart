@@ -13,6 +13,8 @@ class Outing {
     required this.lat,
     required this.lng,
     required this.startsAt,
+    this.endsAt,
+    this.hasEndTime = true,
     required this.expectedSize,
     this.hardLimit = false,
     this.requiresApproval = false,
@@ -41,6 +43,14 @@ class Outing {
   double lat;
   double lng;
   DateTime startsAt;
+
+  /// When it is over. Null when the host didn't say.
+  DateTime? endsAt;
+
+  /// False when the host gave only a last day and no end time (a trip from
+  /// Friday to Sunday). [endsAt] is then the end of that day, and no end
+  /// time is shown.
+  bool hasEndTime;
   int expectedSize;
 
   /// Blocks joins once [expectedSize] people are going.
@@ -78,6 +88,22 @@ class Outing {
   bool get isFull => hardLimit && spotsLeft == 0;
   bool get isRepeating => seriesId != null && repeatDays.isNotEmpty;
 
+  /// Runs over several days (a range of dates), as opposed to an end time
+  /// the same day or just past midnight.
+  bool get isMultiDay {
+    final end = endsAt;
+    return end != null &&
+        (!hasEndTime || end.difference(startsAt) >= const Duration(hours: 24));
+  }
+
+  /// The moment it stops being listed and joinable: 2 hours after it
+  /// starts, or when it ends if that is later.
+  DateTime get listedUntil {
+    final afterStart = startsAt.add(const Duration(hours: 2));
+    final end = endsAt;
+    return end != null && end.isAfter(afterStart) ? end : afterStart;
+  }
+
   String get place =>
       placeAddress.isEmpty ? placeName : '$placeName, $placeAddress';
 }
@@ -94,6 +120,8 @@ class OutingDraft {
         lat = o.lat,
         lng = o.lng,
         startsAt = o.startsAt,
+        endsAt = o.endsAt,
+        hasEndTime = o.hasEndTime,
         expectedSize = o.expectedSize,
         hardLimit = o.hardLimit,
         requiresApproval = o.requiresApproval,
@@ -111,6 +139,11 @@ class OutingDraft {
   double? lat;
   double? lng;
   DateTime? startsAt;
+
+  /// Optional: an end time, the last day of a range of dates, or both.
+  /// See [Outing.endsAt] and [Outing.hasEndTime].
+  DateTime? endsAt;
+  bool hasEndTime = true;
   int expectedSize = 4;
   bool hardLimit = false;
 

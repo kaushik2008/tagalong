@@ -26,6 +26,7 @@ dependencies:
   geolocator: ^14.1.2 # device or browser location, for "Nearest first"
   url_launcher: ^6.3.3 # opens Messages for free-mode texting
   image_picker: ^1.2.4 # choosing a profile photo (lib/services/photo_picker.dart)
+  image: ^4.13.1 # saves the cropped profile photo as a JPG (lib/widgets/photo_crop.dart)
 dev_dependencies:
   flutter_test:
     sdk: flutter

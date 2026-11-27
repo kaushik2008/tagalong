@@ -155,7 +155,7 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
       );
     }
 
-    final wide = Wide.of(context);
+    final wide = Wide.columns(context);
     // How many spots are left, beside the Join button. Pinned to the
     // bottom on a phone; a card in the side column when the website is
     // wide.
@@ -217,7 +217,7 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Column(
             children: [
-              _Detail(AppIcons.clock, whenLabel(o.startsAt, repo.now)),
+              _Detail(AppIcons.clock, outingWhenLong(o, repo.now)),
               _Detail(AppIcons.pin18, o.place),
               if (cost != null) _Detail(AppIcons.dollar, cost),
               if (o.isRepeating)

@@ -750,6 +750,145 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
+-- 7b. An optional end: an end time, a range of dates, both or neither
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_id uuid;
+  v_trip uuid;
+  v_series uuid;
+  v_start timestamptz;
+begin
+  perform tests.act_as('dev');
+
+  -- Neither: nothing changes for an outing posted the old way.
+  assert (select ends_at is null and has_end_time from public.outings
+          where id = tests.made('near study'));
+
+  -- An end time the same evening.
+  v_id := public.create_outing(
+    p_what => 'two hours', p_category => 'study', p_place_name => 'Moffitt',
+    p_lat => 37.8726, p_lng => -122.2607,
+    p_starts_at => now() + interval '1 hour', p_expected_size => 4,
+    p_ends_at => now() + interval '3 hours');
+  insert into tests.made values ('two hours', v_id);
+  assert (select has_end_time and ends_at - starts_at = interval '2 hours'
+          from public.outings where id = v_id);
+
+  -- A range of dates with no end time.
+  v_trip := public.create_outing(
+    p_what => 'weekend trip', p_category => 'trips', p_place_name => 'Tahoe',
+    p_lat => 39.0968, p_lng => -120.0324,
+    p_starts_at => now() + interval '1 hour', p_expected_size => 4,
+    p_ends_at => now() + interval '2 days', p_has_end_time => false);
+  insert into tests.made values ('weekend trip', v_trip);
+  assert not (select has_end_time from public.outings where id = v_trip);
+
+  -- The end has to make sense.
+  perform tests.fails(
+    $q$ select public.create_outing(
+          p_what => 'x', p_category => 'food', p_place_name => 'y', p_lat => 0,
+          p_lng => 0, p_starts_at => now() + interval '2 hours',
+          p_expected_size => 4, p_ends_at => now() + interval '1 hour') $q$,
+    '%end has to be after the start%');
+  perform tests.fails(
+    $q$ select public.create_outing(
+          p_what => 'x', p_category => 'food', p_place_name => 'y', p_lat => 0,
+          p_lng => 0, p_starts_at => now() + interval '2 hours',
+          p_expected_size => 4, p_ends_at => now() + interval '40 days') $q$,
+    '%up to a month%');
+  perform tests.fails(
+    $q$ select public.create_outing(
+          p_what => 'x', p_category => 'food', p_place_name => 'y', p_lat => 0,
+          p_lng => 0, p_starts_at => now() + interval '2 hours',
+          p_expected_size => 4, p_repeat_days => array[1, 3]::smallint[],
+          p_ends_at => now() + interval '3 days') $q$,
+    '%repeating outing is one day%');
+  perform tests.act_as_owner();
+  perform tests.fails(
+    format($q$ update public.outings set ends_at = starts_at - interval '1 minute'
+               where id = %L $q$, v_id),
+    '%ends_after_it_starts%');
+  perform tests.act_as('dev');
+
+  -- Every date of a repeating outing is as long as the first.
+  v_id := public.create_outing(
+    p_what => 'daily hour', p_category => 'active', p_place_name => 'RSF',
+    p_lat => 37.8686, p_lng => -122.2627,
+    p_starts_at => now() + interval '1 hour', p_expected_size => 4,
+    p_repeat_days => array[1, 2, 3, 4, 5, 6, 7]::smallint[],
+    p_ends_at => now() + interval '2 hours');
+  select series_id, starts_at into v_series, v_start
+  from public.outings where id = v_id;
+  assert (select count(*) from public.outings where series_id = v_series) = 28;
+  -- (To the hour: on the two nights a year the clocks change, a date's
+  -- length is an hour off for anything that runs through 2 AM.)
+  assert (select count(*) from public.outings
+          where series_id = v_series
+            and ends_at - starts_at not between interval '0' and interval '2 hours') = 0;
+  assert (select count(*) from public.outings
+          where series_id = v_series and ends_at - starts_at = interval '1 hour') >= 26;
+
+  -- Editing the whole series gives every date the new length; leaving the
+  -- end out takes it away again.
+  perform public.update_outing(
+    v_id, 'daily hour', 'active', 'RSF', 37.8686, -122.2627, v_start, 4,
+    p_whole_series => true, p_ends_at => v_start + interval '90 minutes');
+  assert (select count(*) from public.outings
+          where series_id = v_series
+            and ends_at - starts_at = interval '90 minutes') >= 26;
+  perform public.update_outing(
+    v_id, 'daily hour', 'active', 'RSF', 37.8686, -122.2627, v_start, 4,
+    p_whole_series => true);
+  assert (select count(*) from public.outings
+          where series_id = v_series and ends_at is not null) = 0;
+
+  -- A trip is listed, and can be joined, until it ends.
+  perform tests.act_as_owner();
+  update public.outings
+  set starts_at = now() - interval '5 hours', ends_at = now() + interval '1 day'
+  where id = v_trip;
+  perform tests.act_as('sam');
+  assert (select count(*) from public.feed_outings() f
+          where (f ->> 'id')::uuid = v_trip) = 1, 'a trip stays listed until it ends';
+  assert (select (f ->> 'ends_at') is not null and (f ->> 'has_end_time') = 'false'
+          from public.feed_outings() f where (f ->> 'id')::uuid = v_trip),
+    'the card says when it ends';
+  -- The time chips match by overlap: it began before the window and is
+  -- still going on in it.
+  assert (select count(*)
+          from public.feed_outings(p_from => now() + interval '2 hours',
+                                   p_to => now() + interval '6 hours') f
+          where (f ->> 'id')::uuid = v_trip) = 1, 'chips match what is still on';
+  assert (select count(*)
+          from public.feed_outings(p_from => now() + interval '2 days') f
+          where (f ->> 'id')::uuid = v_trip) = 0;
+  perform public.join_outing(v_trip);
+
+  perform tests.act_as_owner();
+  update public.outings
+  set starts_at = now() - interval '3 days', ends_at = now() - interval '1 minute'
+  where id = v_trip;
+  perform tests.act_as('maya');
+  assert (select count(*) from public.feed_outings() f
+          where (f ->> 'id')::uuid = v_trip) = 0, 'gone once it has ended';
+  perform tests.fails(
+    format($q$ select public.join_outing(%L) $q$, v_trip), '%is over%');
+
+  -- A short one that has ended is still listed until 2 hours after its
+  -- start, like an outing with no end.
+  perform tests.act_as_owner();
+  update public.outings
+  set starts_at = now() - interval '90 minutes', ends_at = now() - interval '30 minutes'
+  where id = tests.made('two hours');
+  perform tests.act_as('maya');
+  assert (select count(*) from public.feed_outings() f
+          where (f ->> 'id')::uuid = tests.made('two hours')) = 1;
+
+  perform tests.act_as_owner();
+end $$;
+
+-- ---------------------------------------------------------------------------
 -- 8. Leaving a group, removing members, blocking
 -- ---------------------------------------------------------------------------
 do $$

@@ -75,11 +75,30 @@ class _OutingCardViewState extends State<OutingCardView> {
     final muted =
         _navy ? AppColors.onSecondaryMuted : AppColors.onSurfaceVariant;
 
+    final card = _card(context, repo, o, cost, ink, muted);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => _setHovered(true),
       onExit: (_) => _setHovered(false),
-      child: _card(context, repo, o, cost, ink, muted),
+      // An outing that is over is dimmed by a dark scrim. It still opens.
+      child: !repo.isOver(o)
+          ? card
+          : Stack(
+              children: [
+                card,
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      key: const ValueKey('ended-scrim'),
+                      decoration: BoxDecoration(
+                        color: AppColors.shadow.withValues(alpha: 0.35),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 
@@ -99,7 +118,10 @@ class _OutingCardViewState extends State<OutingCardView> {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  whenLabel(o.startsAt, repo.now),
+                  // The word as well as the scrim, so it doesn't rely on
+                  // shade alone.
+                  '${repo.isOver(o) ? 'Ended · ' : ''}'
+                  '${outingWhen(o, repo.now)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.meta.copyWith(color: muted),

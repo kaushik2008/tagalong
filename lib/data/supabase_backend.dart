@@ -331,6 +331,8 @@ class SupabaseBackend implements Backend {
         'p_lat': d.lat ?? campusCenter.lat,
         'p_lng': d.lng ?? campusCenter.lng,
         'p_starts_at': d.startsAt?.toUtc().toIso8601String(),
+        'p_ends_at': d.endsAt?.toUtc().toIso8601String(),
+        'p_has_end_time': d.hasEndTime,
         'p_expected_size': d.expectedSize,
         'p_hard_limit': d.hardLimit,
         'p_requires_approval': d.needsApproval,

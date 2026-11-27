@@ -29,9 +29,9 @@ class _MapScreenState extends State<MapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // The website on a laptop shows the list and the map side by side on
-    // the feed, so this address shows that.
-    if (Wide.of(context)) return const FeedScreen();
+    // When the wide website has room, the feed shows the list and the map
+    // side by side, so this address shows that.
+    if (Wide.mapBeside(context)) return const FeedScreen();
 
     final repo = RepoScope.of(context);
     final filters = FiltersScope.of(context);
@@ -124,16 +124,25 @@ class _MapScreenState extends State<MapScreen> {
             left: 20,
             right: 20,
             bottom: 16,
-            child: selected != null
-                ? OutingCardView(selected, elevated: true)
-                : Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: stampDecoration(),
-                    child: Text(
-                      'No outings match those filters.',
-                      style: AppText.small,
-                    ),
-                  ),
+            // Full width on a phone. In a wider window it is a card in the
+            // corner, not a banner across the map.
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxWidth: Wide.of(context) ? 420 : double.infinity),
+                child: selected != null
+                    ? OutingCardView(selected, elevated: true)
+                    : Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: stampDecoration(),
+                        child: Text(
+                          'No outings match those filters.',
+                          style: AppText.small,
+                        ),
+                      ),
+              ),
+            ),
           ),
         ],
       ),

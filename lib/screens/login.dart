@@ -105,7 +105,9 @@ class LoginScreen extends StatelessWidget {
         ),
       ),
     );
-    if (!Wide.of(context)) return signIn;
+    if (!Wide.of(context) || MediaQuery.sizeOf(context).width < 900) {
+      return signIn;
+    }
 
     // The website on a laptop: what TagAlong is on the left, sign-in on the
     // right. (Material gives the left half's text its style.)

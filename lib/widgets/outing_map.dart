@@ -31,31 +31,62 @@ class OsmCredit extends StatelessWidget {
   }
 }
 
-/// A map pin: a small white square, or a larger gold one when selected.
-class MapPin extends StatelessWidget {
-  const MapPin({super.key, this.selected = false, this.onTap});
+/// A map pin: a gold square. It turns navy (and a little larger) when it
+/// is [selected], which is the pin that was tapped or clicked, and while
+/// the mouse is over it.
+class MapPin extends StatefulWidget {
+  const MapPin({
+    super.key,
+    this.selected = false,
+    this.onTap,
+    this.large = false,
+  });
 
   final bool selected;
   final VoidCallback? onTap;
 
+  /// The larger size without being selected (the single pin on an outing's
+  /// own small map).
+  final bool large;
+
+  @override
+  State<MapPin> createState() => _MapPinState();
+}
+
+class _MapPinState extends State<MapPin> {
+  bool _hovered = false;
+
   @override
   Widget build(BuildContext context) {
-    final size = selected ? 40.0 : 32.0;
-    return GestureDetector(
-      onTap: onTap,
+    final tappable = widget.onTap != null;
+    final navy = widget.selected || (tappable && _hovered);
+    final big = navy || widget.large;
+    final size = big ? 40.0 : 32.0;
+    final pin = GestureDetector(
+      onTap: widget.onTap,
       child: Center(
         child: Container(
           width: size,
           height: size,
           alignment: Alignment.center,
           decoration: stampDecoration(
-            color: selected ? AppColors.primary : AppColors.surface,
-            radius: selected ? 12 : 10,
+            color: navy ? AppColors.secondary : AppColors.primary,
+            radius: big ? 12 : 10,
             shadow: AppShadows.sm,
           ),
-          child: AppIcon(selected ? AppIcons.pin20 : AppIcons.pin18),
+          child: AppIcon(
+            big ? AppIcons.pin20 : AppIcons.pin18,
+            color: navy ? AppColors.onSecondary : AppColors.onPrimary,
+          ),
         ),
       ),
+    );
+    if (!tappable) return pin;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: pin,
     );
   }
 }
@@ -94,7 +125,7 @@ class MapPreview extends StatelessWidget {
               ),
               children: [osmTiles()],
             ),
-            const Center(child: MapPin(selected: true)),
+            const Center(child: MapPin(large: true)),
             const Positioned(right: 6, bottom: 6, child: OsmCredit()),
           ],
         ),

@@ -198,6 +198,11 @@ Outing outingFromRow(Map<String, dynamic> row) {
     lat: (row['lat'] as num).toDouble(),
     lng: (row['lng'] as num).toDouble(),
     startsAt: DateTime.parse(row['starts_at'] as String).toLocal(),
+    endsAt: switch (row['ends_at']) {
+      final String end => DateTime.parse(end).toLocal(),
+      _ => null,
+    },
+    hasEndTime: row['has_end_time'] != false,
     expectedSize: (row['expected_size'] as num).toInt(),
     hardLimit: row['hard_limit'] == true,
     requiresApproval: row['requires_approval'] == true,

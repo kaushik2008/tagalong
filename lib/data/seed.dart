@@ -157,6 +157,8 @@ void seedDemoData(Repo repo) {
     List<String> going = const [],
     bool approval = false,
     List<String> asking = const [],
+    Duration? lasts,
+    int? days,
   }) {
     final p = place(at ?? startingFrom);
     final draft = OutingDraft()
@@ -167,6 +169,11 @@ void seedDemoData(Repo repo) {
       ..lat = p.lat
       ..lng = p.lng
       ..startsAt = when
+      // [lasts]: an end time. [days]: a range of dates with no end time.
+      ..endsAt = days != null
+          ? DateTime(when.year, when.month, when.day + days - 1, 23, 59)
+          : (lasts == null ? null : when.add(lasts))
+      ..hasEndTime = days == null
       ..expectedSize = size
       ..hardLimit = hardLimit
       ..requiresApproval = approval
@@ -202,6 +209,7 @@ void seedDemoData(Repo repo) {
       size: 4,
       hardLimit: true,
       cost: 15,
+      lasts: const Duration(hours: 7),
       going: ['elena', 'noah']);
   outing('maya', 'Data 8 study session', Category.study,
       next(DateTime.sunday, 14),
@@ -239,6 +247,7 @@ void seedDemoData(Repo repo) {
       at: 'Moffitt Library',
       size: 8,
       cost: 0,
+      lasts: const Duration(hours: 2),
       going: ['dev', 'sam', demoUserId]);
   outing('aisha', 'Trader Joe\'s grocery run', Category.errands, day(1, 11),
       at: 'Trader Joe\'s', size: 3, hardLimit: true);
@@ -251,7 +260,16 @@ void seedDemoData(Repo repo) {
       size: 6,
       hardLimit: true,
       cost: 8,
+      lasts: const Duration(hours: 3),
       going: ['liam', 'aisha', 'zoe', 'tessa']);
+  // A range of dates with no end time: Friday to Sunday.
+  outing('tessa', 'Yosemite camping weekend', Category.trips,
+      next(DateTime.friday, 16),
+      placeText: 'Leaving from Unit 2',
+      size: 6,
+      cost: 40,
+      days: 3,
+      going: ['ben']);
   outing('zoe', 'Thrifting on Telegraph', Category.other, day(2, 15),
       at: 'Mars Mercantile', size: 4, going: ['maya']);
   outing('tessa', 'Farmers\' market and brunch', Category.food,

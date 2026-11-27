@@ -64,6 +64,9 @@ abstract final class AppIcons {
   static const chevronLeft = AppIconData(
       IconData(0xe138, fontFamily: _bold, matchTextDirection: true),
       20); // caret-left
+  static const chevronRight = AppIconData(
+      IconData(0xe13a, fontFamily: _bold, matchTextDirection: true),
+      20); // caret-right
   static const users18 =
       AppIconData(IconData(_users, fontFamily: _regular), 18);
   static const clock = AppIconData(IconData(0xe19a, fontFamily: _regular), 18);

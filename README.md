@@ -47,7 +47,9 @@ joins a group the demo student isn't in yet.
 | The pressed-in "stamp" effect, the navy highlight card | `lib/widgets/stamp.dart` |
 | A screen | `lib/screens/` — one file per Figma frame |
 | A reusable piece (outing card, chip, button, avatar, list row, bottom nav) | `lib/widgets/` |
-| How the website spreads out on a laptop (side menu, columns, map by the feed) | `lib/widgets/wide.dart`, `lib/widgets/side_nav.dart`, and `AppPage` in `lib/widgets/page.dart` |
+| How the website fits its window (side menu, columns, map by the feed) | `lib/widgets/wide.dart`, `lib/widgets/side_nav.dart`, and `AppPage` in `lib/widgets/page.dart` |
+| The date and time pop-ups | `lib/widgets/pickers.dart` |
+| The crop pop-up for a profile photo | `lib/widgets/photo_crop.dart` |
 | Profile photo and social handles | `lib/widgets/profile_photo.dart`, `lib/widgets/socials.dart`, `lib/models/social.dart` |
 | The post/edit form fields | `lib/widgets/outing_form.dart` |
 | Routes and which screens show the bottom nav (or the side menu) | `lib/router.dart` |
@@ -108,26 +110,49 @@ declines, the person who asked gets a phone notification and a line in their
 inbox ("Alex accepted your request").
 
 **The feed:** every outing is the same white card under the heading; with
-a mouse over it a card turns navy. The time chips are Today, Tomorrow and
-This weekend. An outing stays listed for 2 hours after it starts, and those
-sit at the end under "Already started", after everything still to come.
+a mouse over it a card turns navy, and a filter chip takes its selected
+colour (navy for the day chips, its own colour for a category). The time
+chips are Today, Tomorrow and This weekend. An outing that has started sits
+at the end under "Already started", after everything still to come.
 Profiles do the same with their Hosted and Joined lists: what is coming up
-first, then "Already happened".
+first, then "Already happened". A card whose outing is over is dimmed by a
+dark scrim and reads "Ended". On the map, pins are gold and turn navy when
+picked or under the mouse.
+
+**When an outing is:** a start date and time, and optionally an end: an end
+time ("7:00 – 9:00 PM"), a last day for a range of dates (a trip from Friday
+to Sunday), or both. The date and time pop-ups are the app's own
+(`lib/widgets/pickers.dart`); in the calendar, "Several days" lets you tap a
+first and a last day. An outing stays listed, and can be joined, until 2
+hours after it starts or until it ends if that is later. It counts as over
+when its end has passed, or, if it gave no end, once it has started. A
+repeating outing is one day each time, so it can have an end time but not an
+end date.
 
 **Photo and handles:** in Settings (or the camera button on your own
 profile) you can add a profile photo, and any of Instagram, LinkedIn,
 TikTok, X / Twitter, Threads, Facebook and a free-form "Other". All of it is
 optional. Handles are typed as usernames ("@maya.r" and a pasted profile
 link both work) and show on your profile as buttons that open that page.
-Photos are JPG, PNG or WebP up to 2 MB, kept in a Supabase Storage bucket
-where each student can only write to their own folder.
+After you choose a picture, a crop pop-up lets you drag and zoom it inside a
+square frame; what is uploaded is that square as a JPG of at most 512 px.
+Photos are kept in a Supabase Storage bucket where each student can only
+write to their own folder.
 
-**On a laptop:** the website uses the whole window once it is 900 px wide: a
-side menu instead of the bottom tabs, the feed as a grid of cards with the
-map beside it (a card under the mouse lights up its pin, and clicking a pin
-lights up its card), and two columns on the other pages. The phone app, and
-the website on a phone, are unchanged: the wide layout only switches on in a
-browser (`Wide` in `lib/widgets/wide.dart`).
+**The website fits its window**, in steps, each taken only when there is
+room (`Wide` in `lib/widgets/wide.dart`):
+
+| Window | What you get |
+| --- | --- |
+| under 640 px | the phone layout, filling the window |
+| 640 px and up | a strip of icons replaces the bottom tabs; lists become grids |
+| about 840 px | pages split into two columns |
+| about 940 px | the feed shows the map beside the list (a card under the mouse lights up its pin; clicking a pin lights up its card) |
+| 1180 px and up | the icon strip becomes the full side menu |
+
+In a short window the menu, the pages and the pop-ups scroll rather than
+being cut off. The phone app is unchanged: it keeps the phone layout on any
+screen, since these layouts only switch on in a browser.
 
 **Distances:** "Nearest first" asks for your location the first time you tap
 it (the phone's, or the browser's on the web). Until you allow it, and

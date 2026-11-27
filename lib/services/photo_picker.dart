@@ -13,10 +13,11 @@ abstract final class PhotoPicker {
     try {
       final file = await ImagePicker().pickImage(
         source: ImageSource.gallery,
-        // Avatars are shown small, so a small copy is uploaded.
-        maxWidth: 512,
-        maxHeight: 512,
-        imageQuality: 85,
+        // Big enough to zoom into while cropping; what is uploaded is the
+        // cropped 512 px square.
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 90,
       );
       return await file?.readAsBytes();
     } catch (e) {

@@ -1,8 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:material_ui/material_ui.dart' show MaterialApp;
+import 'package:image/image.dart' as img;
+import 'package:material_ui/material_ui.dart'
+    show DatePickerDialog, MaterialApp, TimePickerDialog, showDialog;
 import 'package:tagalong_app/data/repo.dart';
 import 'package:tagalong_app/data/repo_scope.dart';
 import 'package:tagalong_app/main.dart';
@@ -18,6 +22,9 @@ import 'package:tagalong_app/widgets/app_icon.dart';
 import 'package:tagalong_app/widgets/bottom_nav.dart';
 import 'package:tagalong_app/widgets/friend_picker.dart' show CheckBox;
 import 'package:tagalong_app/widgets/outing_card.dart';
+import 'package:tagalong_app/widgets/outing_map.dart';
+import 'package:tagalong_app/widgets/photo_crop.dart';
+import 'package:tagalong_app/widgets/pick_chip.dart';
 import 'package:tagalong_app/widgets/profile_photo.dart';
 import 'package:tagalong_app/widgets/side_nav.dart';
 import 'package:tagalong_app/widgets/stamp.dart';
@@ -163,6 +170,15 @@ void main() {
       final realPick = PhotoPicker.pick;
       PhotoPicker.pick = () async => tinyPng;
       addTearDown(() => PhotoPicker.pick = realPick);
+      // The crop pop-up has a test of its own, below. Here it is skipped,
+      // noting that it was asked.
+      final cropped = <int>[];
+      final realCrop = PhotoCropper.crop;
+      PhotoCropper.crop = (context, picture) async {
+        cropped.add(picture.length);
+        return picture;
+      };
+      addTearDown(() => PhotoCropper.crop = realCrop);
 
       final repo = Repo()..signInAsDemoUser();
       await tester.pumpWidget(TagAlongApp(repo: repo));
@@ -177,11 +193,302 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('change-photo')));
       await tester.pumpAndSettle();
+      expect(cropped, [tinyPng.length], reason: 'cropped before it goes up');
       expect(repo.hasPhoto, isTrue);
       expect(find.text('Photo updated.'), findsOneWidget);
       expect(
           find.descendant(
               of: find.byType(MyAvatar), matching: find.byType(Image)),
+          findsOneWidget);
+    });
+  });
+
+  group('cropping a profile photo', () {
+    test('the crop is the part of the picture inside the frame', () {
+      const picture = Size(400, 200);
+      // A 100 px frame: the 200 px tall picture fills it at half size, with
+      // its middle showing.
+      expect(
+        cropRect(
+            picture: picture, frame: 100, scale: 1, offset: const Offset(-50, 0)),
+        const Rect.fromLTWH(100, 0, 200, 200),
+      );
+      // Zoomed in twice as far, at the top-left corner.
+      expect(
+        cropRect(picture: picture, frame: 100, scale: 2, offset: Offset.zero),
+        const Rect.fromLTWH(0, 0, 100, 100),
+      );
+    });
+
+    testWidgets('the pop-up frames the picture and gives back a small JPG',
+        (tester) async {
+      final image = await tester
+          .runAsync(() => createTestImage(width: 400, height: 200));
+      Uint8List? result;
+      var closed = false;
+      await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(),
+        home: Builder(
+          builder: (context) => Center(
+            child: GestureDetector(
+              onTap: () async {
+                result = await showDialog<Uint8List>(
+                  context: context,
+                  builder: (_) => PhotoCropDialog(image: image!),
+                );
+                closed = true;
+              },
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Crop your photo'), findsOneWidget);
+      final frame = tester.getSize(find.byKey(const ValueKey('crop-frame')));
+      expect(frame.width, frame.height, reason: 'a square frame');
+
+      // Zoom in once: the frame now shows 200 / 1.25 = 160 px of the picture.
+      await tester.tap(find.text('+'));
+      await tester.pump();
+      await tester.tap(label('Use photo'));
+      // Cutting and encoding happen off the test's fake clock.
+      for (var i = 0; i < 100 && !closed; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+
+      expect(closed, isTrue);
+      expect(result!.sublist(0, 3), [0xFF, 0xD8, 0xFF], reason: 'a JPG');
+      final saved = img.decodeJpg(result!)!;
+      expect((saved.width, saved.height), (160, 160));
+    });
+
+    testWidgets('Cancel gives nothing back', (tester) async {
+      final image =
+          await tester.runAsync(() => createTestImage(width: 50, height: 80));
+      Object? result = 'not closed';
+      await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(),
+        home: Builder(
+          builder: (context) => Center(
+            child: GestureDetector(
+              onTap: () async => result = await showDialog<Uint8List>(
+                context: context,
+                builder: (_) => PhotoCropDialog(image: image!),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(label('Cancel'));
+      await tester.pumpAndSettle();
+      expect(result, isNull);
+    });
+  });
+
+  group('colours under the mouse', () {
+    testWidgets('a filter chip takes its own colour, a day chip turns navy',
+        (tester) async {
+      await tester.pumpWidget(TagAlongApp(repo: Repo()..signInAsDemoUser()));
+      await tester.pumpAndSettle();
+
+      Color colorOf(String chip) => tester
+          .widget<Stamp>(find.descendant(
+            of: find.widgetWithText(PickChip, chip.toUpperCase()),
+            matching: find.byType(Stamp),
+          ))
+          .color;
+      Offset middleOf(String chip) => tester
+          .getCenter(find.widgetWithText(PickChip, chip.toUpperCase()));
+      expect(colorOf('Today'), AppColors.surface);
+      expect(colorOf('Food'), AppColors.surface);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+
+      await mouse.moveTo(middleOf('Today'));
+      await tester.pumpAndSettle();
+      expect(colorOf('Today'), AppColors.secondary);
+
+      await mouse.moveTo(middleOf('Food'));
+      await tester.pumpAndSettle();
+      expect(colorOf('Food'), Category.food.color);
+      expect(colorOf('Today'), AppColors.surface, reason: 'the mouse left it');
+    });
+
+    testWidgets('map pins are gold, and navy when picked or under the mouse',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(),
+        home: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              MapPin(key: const ValueKey('idle'), onTap: () {}),
+              MapPin(key: const ValueKey('picked'), selected: true, onTap: () {}),
+            ],
+          ),
+        ),
+      ));
+      Color? colorOf(String pin) => (tester
+              .widget<Container>(find.descendant(
+                of: find.byKey(ValueKey(pin)),
+                matching: find.byType(Container),
+              ))
+              .decoration as BoxDecoration)
+          .color;
+      expect(colorOf('idle'), AppColors.primary);
+      expect(colorOf('picked'), AppColors.secondary);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byKey(const ValueKey('idle'))));
+      await tester.pump();
+      expect(colorOf('idle'), AppColors.secondary);
+    });
+  });
+
+  group('when an outing is', () {
+    testWidgets('one that is over is dimmed and says so', (tester) async {
+      // Tall, so the end of the feed is on screen.
+      tester.view.physicalSize = const Size(600, 6000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      var now = DateTime(2026, 11, 18, 12);
+      final repo = Repo(clock: () => now)..signInAsDemoUser();
+      await repo.createOuting(OutingDraft()
+        ..what = 'Quick lunch'
+        ..category = Category.food
+        ..placeName = 'Sproul Plaza'
+        ..startsAt = now.add(const Duration(minutes: 30)));
+      // Still going on at that point: it gave an end.
+      await repo.createOuting(OutingDraft()
+        ..what = 'Long lunch'
+        ..category = Category.food
+        ..placeName = 'Sproul Plaza'
+        ..startsAt = now.add(const Duration(minutes: 30))
+        ..endsAt = now.add(const Duration(hours: 3)));
+      now = now.add(const Duration(minutes: 45));
+
+      await tester.pumpWidget(TagAlongApp(repo: repo));
+      await tester.pumpAndSettle();
+
+      Finder cardOf(String what) => find.ancestor(
+          of: find.text(what), matching: find.byType(OutingCardView));
+      Finder scrimOn(Finder card) => find.descendant(
+          of: card, matching: find.byKey(const ValueKey('ended-scrim')));
+
+      expect(scrimOn(cardOf('Quick lunch')), findsOneWidget);
+      expect(
+        find.descendant(
+            of: cardOf('Quick lunch'), matching: find.textContaining('Ended · ')),
+        findsOneWidget,
+      );
+      // Started, but not over: no scrim, and it shows when it ends.
+      expect(scrimOn(cardOf('Long lunch')), findsNothing);
+      expect(
+        find.descendant(
+            of: cardOf('Long lunch'),
+            matching: find.text('Today · 12:30 – 3:00 PM')),
+        findsOneWidget,
+      );
+      // Nor is anything still to come.
+      expect(scrimOn(find.byType(OutingCardView).first), findsNothing);
+    });
+
+    testWidgets('dates and times are picked in the app\'s own pop-ups',
+        (tester) async {
+      tester.view.physicalSize = const Size(600, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      // A Wednesday at noon.
+      final repo = Repo(clock: () => DateTime(2026, 11, 18, 12))
+        ..signInAsDemoUser();
+      await tester.pumpWidget(TagAlongApp(repo: repo));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byWidgetPredicate(
+          (w) => w is AppIcon && w.icon == AppIcons.plus));
+      await tester.pumpAndSettle();
+      expect(find.text('New outing'), findsOneWidget);
+
+      // A range of dates: Friday to Sunday.
+      await tester.tap(find.byKey(const ValueKey('date-field')));
+      await tester.pumpAndSettle();
+      expect(find.text('Pick a date'), findsOneWidget);
+      expect(find.byType(DatePickerDialog), findsNothing);
+      await tester.tap(label('Several days'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tap the first day'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('day-11-20')));
+      await tester.pump();
+      expect(find.text('Fri, Nov 20 – tap the last day'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('day-11-22')));
+      await tester.pump();
+      expect(find.text('Fri, Nov 20 – Sun, Nov 22'), findsOneWidget);
+      await tester.tap(label('Done'));
+      await tester.pumpAndSettle();
+      expect(label('Dates'), findsOneWidget);
+      expect(find.text('Fri, Nov 20 – Sun, Nov 22'), findsOneWidget);
+
+      // An end time is optional: none until one is added.
+      expect(find.text('Add a time'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('end-time-field')));
+      await tester.pumpAndSettle();
+      expect(find.text('End time'), findsOneWidget);
+      expect(find.byType(TimePickerDialog), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('hour-9')));
+      await tester.tap(find.byKey(const ValueKey('minute-30')));
+      await tester.tap(label('PM'));
+      await tester.pump();
+      expect(
+          tester.widget<Text>(find.byKey(const ValueKey('time-shown'))).data,
+          '9:30 PM');
+      await tester.tap(label('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('9:30 PM'), findsOneWidget);
+
+      // It can be taken off again...
+      await tester.tap(find.byKey(const ValueKey('end-time-field')));
+      await tester.pumpAndSettle();
+      await tester.tap(label('No end time'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add a time'), findsOneWidget);
+      // ...and put back.
+      await tester.tap(find.byKey(const ValueKey('end-time-field')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('hour-5')));
+      await tester.tap(find.byKey(const ValueKey('minute-0')));
+      await tester.tap(label('Done'));
+      await tester.pumpAndSettle();
+
+      // Post it: Friday 1 PM to Sunday 5 PM.
+      final fields = find.byType(EditableText);
+      await tester.enterText(fields.at(0), 'Camping trip');
+      await tester.tap(find.widgetWithText(PickChip, 'TRIPS'));
+      await tester.enterText(fields.at(1), 'Leaving from Unit 2');
+      await tester.pumpAndSettle();
+      await tester.tap(label('Post outing'));
+      await tester.pumpAndSettle();
+
+      final trip = repo.outings.firstWhere((o) => o.what == 'Camping trip');
+      expect(trip.startsAt, DateTime(2026, 11, 20, 13));
+      expect(trip.endsAt, DateTime(2026, 11, 22, 17));
+      expect(trip.hasEndTime, isTrue);
+      // Its page says so in full.
+      expect(
+          find.text('Fri, Nov 20 · 1:00 PM to Sun, Nov 22 · 5:00 PM'),
           findsOneWidget);
     });
   });
@@ -257,6 +564,96 @@ void main() {
       expect(find.byType(SideNav), findsNothing);
     });
 
+    testWidgets('a mid-size window gets icons for the menu and no side map',
+        (tester) async {
+      Wide.onWeb = true;
+      addTearDown(() => Wide.onWeb = false);
+      tester.view.physicalSize = const Size(800, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(TagAlongApp(repo: Repo()..signInAsDemoUser()));
+      await tester.pumpAndSettle();
+
+      // The menu is a narrow strip: icons, no names.
+      expect(tester.getSize(find.byType(SideNav)).width, 76);
+      expect(
+          find.descendant(of: find.byType(SideNav), matching: label('Groups')),
+          findsNothing);
+      expect(find.byType(BottomNav), findsNothing);
+      // No room for the map beside the list, so the cards (two across
+      // here) fill the rest of the window.
+      expect(find.byKey(const ValueKey('feed-map')), findsNothing);
+      final cards = find.byType(OutingCardView);
+      expect(tester.getTopLeft(cards.at(1)).dy, tester.getTopLeft(cards.at(0)).dy);
+      expect(tester.getTopRight(cards.at(1)).dx, greaterThan(740));
+
+      // Every page opens from the strip, with nothing cut off or spilling.
+      for (final page in [
+        'Groups', 'Friends', 'Notifications', 'Profile', 'Settings', //
+      ]) {
+        await tester.tap(find.byTooltip(page));
+        await tester.pumpAndSettle();
+        expect(find.byType(SideNav), findsOneWidget, reason: page);
+      }
+      expect(find.text('Social handles'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('rail-post')));
+      await tester.pumpAndSettle();
+      expect(find.text('New outing'), findsOneWidget);
+    });
+
+    testWidgets('a little wider, and the map fits beside the list',
+        (tester) async {
+      Wide.onWeb = true;
+      addTearDown(() => Wide.onWeb = false);
+      tester.view.physicalSize = const Size(1000, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(TagAlongApp(repo: Repo()..signInAsDemoUser()));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(SideNav)).width, 76);
+      expect(find.byKey(const ValueKey('feed-map')), findsOneWidget);
+      expect(
+          tester.getTopRight(find.byKey(const ValueKey('feed-map'))).dx, 1000);
+    });
+
+    testWidgets('a short window scrolls instead of cutting things off',
+        (tester) async {
+      Wide.onWeb = true;
+      addTearDown(() => Wide.onWeb = false);
+      tester.view.physicalSize = const Size(700, 380);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      // Layout errors (anything too big for its space) fail the test.
+      await tester.pumpWidget(TagAlongApp(repo: Repo()..signInAsDemoUser()));
+      await tester.pumpAndSettle();
+      expect(find.byType(SideNav), findsOneWidget);
+      // The menu is taller than the window, so it scrolls to its last item.
+      await tester.ensureVisible(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Settings'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('rail-post')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('rail-post')));
+      await tester.pumpAndSettle();
+      // So does the form, and the date pop-up, which is taller than this
+      // window.
+      await tester.ensureVisible(find.byKey(const ValueKey('date-field')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('date-field')));
+      await tester.pumpAndSettle();
+      expect(find.text('Pick a date'), findsOneWidget);
+      await tester.ensureVisible(label('Done'));
+      await tester.pumpAndSettle();
+      await tester.tap(label('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pick a date'), findsNothing);
+    });
+
     testWidgets('a narrow window, and the phone app, keep the phone layout',
         (tester) async {
       addTearDown(() => Wide.onWeb = false);
@@ -271,6 +668,8 @@ void main() {
       expect(find.byType(BottomNav), findsOneWidget);
       expect(find.byType(SideNav), findsNothing);
       expect(find.byKey(const ValueKey('feed-map')), findsNothing);
+      // It fills the window: no empty bars beside it.
+      expect(tester.getSize(find.byType(BottomNav)).width, 500);
 
       // The app itself, even on a screen as large as a laptop's: still the
       // phone layout, in its 600 px column.

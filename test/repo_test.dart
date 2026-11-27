@@ -11,6 +11,7 @@ import 'package:tagalong_app/models/category.dart';
 import 'package:tagalong_app/models/outing.dart';
 import 'package:tagalong_app/models/social.dart';
 import 'package:tagalong_app/services/location.dart';
+import 'package:tagalong_app/util/format.dart';
 import 'package:tagalong_app/util/photo.dart';
 
 import 'fake_backend.dart' show tinyPng;
@@ -332,6 +333,119 @@ void main() {
       }
       // "Today" covers it too: what just started and the rest of the day.
       expect(repo.feed(time: TimeFilter.today), contains(soon));
+    });
+  });
+
+  group('an optional end', () {
+    final start = _noon.add(const Duration(hours: 3)); // Wednesday, 3 PM
+
+    test('an end time, a range of dates, or neither', () async {
+      final repo = _repo();
+
+      final plain = await repo.createOuting(_draft(at: start));
+      expect(plain.endsAt, isNull);
+      expect(outingWhen(plain, _noon), 'Today · 3:00 PM');
+
+      final evening = await repo.createOuting(
+          _draft(at: start)..endsAt = start.add(const Duration(hours: 2)));
+      expect(evening.isMultiDay, isFalse);
+      expect(outingWhen(evening, _noon), 'Today · 3:00 – 5:00 PM');
+
+      // Through Friday, with no end time.
+      final trip = await repo.createOuting(_draft(at: start)
+        ..endsAt = DateTime(2026, 11, 20, 23, 59)
+        ..hasEndTime = false);
+      expect(trip.isMultiDay, isTrue);
+      expect(outingWhen(trip, _noon), 'Today – Fri · 3:00 PM');
+      expect(outingWhenLong(trip, _noon),
+          'Today, Nov 18 · 3:00 PM to Fri, Nov 20');
+
+      // Through Friday at 5.
+      final timed = await repo.createOuting(
+          _draft(at: start)..endsAt = DateTime(2026, 11, 20, 17));
+      expect(outingWhenLong(timed, _noon),
+          'Today, Nov 18 · 3:00 PM to Fri, Nov 20 · 5:00 PM');
+
+      // Late into the night is still one evening, not a range of dates.
+      final late = await repo.createOuting(_draft(at: DateTime(2026, 11, 18, 22))
+        ..endsAt = DateTime(2026, 11, 19, 1));
+      expect(late.isMultiDay, isFalse);
+      expect(outingWhen(late, _noon), 'Tonight · 10:00 PM – 1:00 AM');
+    });
+
+    test('the end has to make sense', () async {
+      final repo = _repo();
+      await expectLater(
+          repo.createOuting(_draft(at: start)..endsAt = start), _refused);
+      await expectLater(
+        repo.createOuting(
+            _draft(at: start)..endsAt = start.add(const Duration(days: 40))),
+        _refused,
+      );
+      // A repeating outing is one day each time.
+      await expectLater(
+        repo.createOuting(_draft(at: start)
+          ..repeatDays = {1, 3}
+          ..endsAt = start.add(const Duration(days: 2))),
+        _refused,
+      );
+    });
+
+    test('it is listed until it ends, and only then is it over', () async {
+      var now = _noon;
+      final repo = Repo(clock: () => now)..signInAsDemoUser();
+      final short = await repo.createOuting(_draft(at: start));
+      final long = await repo.createOuting(
+          _draft(at: start)..endsAt = start.add(const Duration(hours: 6)));
+
+      // Three hours in: the one with no end has dropped out (2 hours after
+      // it started); the other is still going on.
+      now = start.add(const Duration(hours: 3));
+      expect(repo.feed(), isNot(contains(short)));
+      expect(repo.isOver(short), isTrue);
+      expect(repo.feed(), contains(long));
+      expect(repo.hasStarted(long), isTrue);
+      expect(repo.isOver(long), isFalse);
+
+      now = start.add(const Duration(hours: 7));
+      expect(repo.isOver(long), isTrue);
+      expect(repo.feed(), isNot(contains(long)));
+    });
+
+    test('a trip that began yesterday still counts as today', () async {
+      var now = _noon;
+      final repo = Repo(clock: () => now)..signInAsDemoUser();
+      final trip = await repo.createOuting(
+          _draft(at: start)..endsAt = start.add(const Duration(days: 3)));
+
+      now = _noon.add(const Duration(days: 1));
+      expect(repo.feed(time: TimeFilter.today), contains(trip));
+      expect(repo.feed(time: TimeFilter.tomorrow), contains(trip));
+      // And it sits after what is still to come.
+      expect(repo.feed().last, trip);
+    });
+
+    test('every date of a repeating outing is as long as the first', () async {
+      final repo = _repo();
+      final first = await repo.createOuting(_draft(at: start)
+        ..repeatDays = {1, 2, 3, 4, 5, 6, 7}
+        ..endsAt = start.add(const Duration(minutes: 90)));
+      final series =
+          repo.outings.where((o) => o.seriesId == first.seriesId).toList();
+      expect(series.length, 28);
+      for (final o in series) {
+        expect(o.endsAt!.difference(o.startsAt), const Duration(minutes: 90));
+      }
+
+      // Editing the series gives every date the new length.
+      await repo.updateOuting(
+        first.id,
+        OutingDraft.from(first)..endsAt = start.add(const Duration(hours: 2)),
+        wholeSeries: true,
+      );
+      for (final o in series) {
+        expect(o.endsAt!.difference(o.startsAt), const Duration(hours: 2));
+      }
     });
   });
 

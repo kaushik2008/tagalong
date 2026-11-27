@@ -12,7 +12,11 @@ import 'wide.dart';
 /// Give it a [category] and it becomes a category chip: a dot in that
 /// category's colour, and when selected the whole chip takes the colour and
 /// the dot becomes a check, so the choice never relies on colour alone.
-class PickChip extends StatelessWidget {
+///
+/// Under the mouse (laptops) a chip previews its selected colour: navy for
+/// a plain chip, its own colour for a category chip. The check still only
+/// appears once it is selected.
+class PickChip extends StatefulWidget {
   const PickChip({
     super.key,
     required this.label,
@@ -27,37 +31,58 @@ class PickChip extends StatelessWidget {
   final Category? category;
 
   @override
-  Widget build(BuildContext context) {
-    final cat = category;
-    final fill = !selected
-        ? AppColors.surface
-        : (cat?.color ?? AppColors.secondary);
-    final ink = !selected
-        ? AppColors.onSurface
-        : (cat?.onColor ?? AppColors.onSecondary);
+  State<PickChip> createState() => _PickChipState();
+}
 
-    return Stamp(
-      onTap: onTap,
-      color: fill,
-      radius: 999,
-      depth: 2,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (cat != null) ...[
-            if (selected)
-              Icon(AppIcons.check.icon, size: 12, color: ink)
-            else
-              CategoryDot(cat),
-            const SizedBox(width: 6),
+class _PickChipState extends State<PickChip> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final cat = widget.category;
+    final selected = widget.selected;
+    final lit = selected || _hovered;
+    final fill =
+        lit ? (cat?.color ?? AppColors.secondary) : AppColors.surface;
+    final ink =
+        lit ? (cat?.onColor ?? AppColors.onSecondary) : AppColors.onSurface;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Stamp(
+        onTap: widget.onTap,
+        color: fill,
+        radius: 999,
+        depth: 2,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (cat != null) ...[
+              if (selected)
+                Icon(AppIcons.check.icon, size: 12, color: ink)
+              else if (_hovered)
+                // The chip is the category's colour now, so the dot takes
+                // the text's colour to stay visible.
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration:
+                      BoxDecoration(color: ink, shape: BoxShape.circle),
+                )
+              else
+                CategoryDot(cat),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              AppText.caps(widget.label),
+              semanticsLabel: widget.label,
+              style: AppText.chip.copyWith(color: ink),
+            ),
           ],
-          Text(
-            AppText.caps(label),
-            semanticsLabel: label,
-            style: AppText.chip.copyWith(color: ink),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -93,9 +118,13 @@ class ChipScroller extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The website on a laptop has the room to show every chip.
+    // The wide website has the room to show every chip: they wrap onto
+    // more lines instead of scrolling sideways.
     if (Wide.of(context)) {
-      return Wrap(spacing: 8, runSpacing: 10, children: children);
+      return Padding(
+        padding: EdgeInsets.symmetric(horizontal: inset),
+        child: Wrap(spacing: 8, runSpacing: 10, children: children),
+      );
     }
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,

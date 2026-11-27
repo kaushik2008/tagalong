@@ -79,8 +79,8 @@ class _TagAlongAppState extends State<TagAlongApp> {
 
   @override
   Widget build(BuildContext context) {
-    // The website in a laptop-sized window uses the whole window. The phone
-    // app, and the website in a narrow window, never do.
+    // The website fits whatever window it is in (see Wide). The phone app
+    // keeps the phone layout, in a column, on any screen.
     final wide = Wide.of(context);
     return RepoScope(
       repo: widget.repo,
@@ -91,14 +91,15 @@ class _TagAlongAppState extends State<TagAlongApp> {
           debugShowCheckedModeBanner: false,
           theme: buildTheme(wide: wide),
           routerConfig: _router,
-          // Phone width first: the screens sit in a centered column up to
-          // 600 px wide, except when the website is wide.
+          // The app on a big screen (a tablet) sits in a centered column
+          // up to 600 px wide. The website always fills its window.
           builder: (context, child) => ColoredBox(
             color: AppColors.background,
             child: Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: wide ? double.infinity : AppConfig.maxContentWidth,
+                  maxWidth:
+                      Wide.onWeb ? double.infinity : AppConfig.maxContentWidth,
                 ),
                 child: child,
               ),

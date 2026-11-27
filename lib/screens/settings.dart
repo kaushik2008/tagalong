@@ -100,7 +100,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!repo.signedIn) return const SizedBox.shrink();
     final blocked = repo.blockedIds.map(repo.person).toList();
 
-    final wide = Wide.of(context);
+    final wide = Wide.columns(context);
 
     // When the website is wide: your profile on the left; notifications,
     // blocked students and Sign out on the right.

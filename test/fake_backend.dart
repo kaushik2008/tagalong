@@ -128,15 +128,21 @@ class FakeBackend implements Backend {
     feedPositions.add((q.lat, q.lng));
     if (feedIsDown) throw RuleError('Couldn\'t reach TagAlong.');
     if (feedAnswer != null) return feedAnswer!;
-    final cutoff = fixtureNow.subtract(const Duration(hours: 2));
     DateTime startOf(Map<String, dynamic> o) =>
         DateTime.parse(o['starts_at'] as String);
+    DateTime endOf(Map<String, dynamic> o) => switch (o['ends_at']) {
+          final String end => DateTime.parse(end),
+          _ => startOf(o),
+        };
     final matching = _outings.cast<Map<String, dynamic>>().where((o) {
       final at = startOf(o);
+      // Listed until 2 hours after it starts, or until it ends if later.
+      final softEnd = at.add(const Duration(hours: 2));
+      final until = endOf(o).isAfter(softEnd) ? endOf(o) : softEnd;
       return o['status'] == 'active' &&
-          at.isAfter(cutoff) &&
+          until.isAfter(fixtureNow) &&
           (o['is_public'] == true) == (q.tab == FeedTab.explore) &&
-          (q.from == null || !at.isBefore(q.from!)) &&
+          (q.from == null || !endOf(o).isBefore(q.from!)) &&
           (q.to == null || at.isBefore(q.to!)) &&
           (q.categories.isEmpty ||
               q.categories.any((c) => c.name == o['category']));
@@ -250,6 +256,8 @@ class FakeBackend implements Backend {
       'lat': draft.lat ?? 37.8696,
       'lng': draft.lng ?? -122.259,
       'starts_at': draft.startsAt!.toUtc().toIso8601String(),
+      'ends_at': draft.endsAt?.toUtc().toIso8601String(),
+      'has_end_time': draft.hasEndTime,
       'expected_size': draft.expectedSize,
       'hard_limit': draft.hardLimit,
       'requires_approval': draft.needsApproval,

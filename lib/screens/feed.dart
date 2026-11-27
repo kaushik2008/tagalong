@@ -18,7 +18,6 @@ import '../widgets/page.dart';
 import '../widgets/pick_chip.dart';
 import '../widgets/segmented_tabs.dart';
 import '../widgets/sheets.dart';
-import '../widgets/side_nav.dart';
 import '../widgets/wide.dart';
 
 /// The time chips, shared with the map.
@@ -163,7 +162,8 @@ class FeedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The website on a laptop: the list with the map beside it.
+    // The wide website: a grid of cards, with the map beside it when the
+    // window has room.
     if (Wide.of(context)) return const _WideFeed();
 
     final repo = RepoScope.of(context);
@@ -222,11 +222,12 @@ class FeedScreen extends StatelessWidget {
   }
 }
 
-/// The feed on the website when the window is wide: the same outings as a
-/// grid of cards on the left and as pins on a map on the right.
+/// The feed on the wide website: a grid of cards and, when the window has
+/// room ([Wide.mapBeside]), the same outings as pins on a map on the right.
+/// Without the room, the Map button opens the map as on a phone.
 ///
-/// The two are linked. A card under the mouse lights up its pin, and a pin
-/// that is clicked lights up its card and scrolls it into view.
+/// List and map are linked. A card under the mouse lights up its pin, and a
+/// pin that is clicked lights up its card and scrolls it into view.
 class _WideFeed extends StatefulWidget {
   const _WideFeed();
 
@@ -275,8 +276,9 @@ class _WideFeedState extends State<_WideFeed> {
     final repo = RepoScope.of(context);
     final filters = FiltersScope.of(context);
     final feed = _Feed(repo, filters);
-    final room = MediaQuery.sizeOf(context).width - SideNav.width;
-    final mapWidth = (room * 0.36).clamp(320.0, 760.0);
+    final beside = Wide.mapBeside(context);
+    final gutter = Wide.gutter(context);
+    final mapWidth = (Wide.room(context) * 0.36).clamp(320.0, 760.0);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -284,23 +286,41 @@ class _WideFeedState extends State<_WideFeed> {
         children: [
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(36, 28, 28, 48),
+              // A little tighter than other pages, to give the cards room.
+              padding: EdgeInsets.fromLTRB(gutter - 4, 28, gutter - 12, 48),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const _Greeting(),
+                  Row(
+                    children: [
+                      const Expanded(child: _Greeting()),
+                      // With no map on the page, the way to it.
+                      if (!beside)
+                        IconStampButton(
+                          icon: AppIcons.map,
+                          label: 'Map',
+                          onPressed: () => context.go('/map'),
+                        ),
+                    ],
+                  ),
                   const SizedBox(height: 20),
                   Row(
                     children: [
-                      const SizedBox(width: 380, child: _Tabs()),
-                      const Spacer(),
+                      Flexible(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 380),
+                          child: const _Tabs(),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
                       const _SortToggle(),
                     ],
                   ),
                   const SizedBox(height: 18),
-                  ChipScroller(children: timeChips(filters)),
+                  ChipScroller(inset: 0, children: timeChips(filters)),
                   const SizedBox(height: 10),
                   ChipScroller(
+                    inset: 0,
                     children: [
                       ...categoryChips(filters),
                       PickChip(
@@ -331,14 +351,15 @@ class _WideFeedState extends State<_WideFeed> {
               ),
             ),
           ),
-          SizedBox(
-            width: mapWidth,
-            child: _FeedMap(
-              outings: [...feed.upcoming, ...feed.started],
-              activeId: _hoverId ?? _pickedId,
-              onPick: _pick,
+          if (beside)
+            SizedBox(
+              width: mapWidth,
+              child: _FeedMap(
+                outings: [...feed.upcoming, ...feed.started],
+                activeId: _hoverId ?? _pickedId,
+                onPick: _pick,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -355,8 +376,8 @@ class _FeedMap extends StatelessWidget {
 
   final List<Outing> outings;
 
-  /// The outing whose pin is gold: the card under the mouse, or the pin
-  /// clicked last.
+  /// The outing whose pin is navy: the card under the mouse, or the pin
+  /// clicked last. Every other pin is gold.
   final String? activeId;
   final ValueChanged<String> onPick;
 
@@ -381,7 +402,7 @@ class _FeedMap extends StatelessWidget {
               osmTiles(),
               MarkerLayer(
                 markers: [
-                  // The gold pin is drawn last so it sits on top.
+                  // The navy pin is drawn last so it sits on top.
                   for (final o in [
                     ...outings.where((o) => o != active),
                     ?active,
@@ -392,12 +413,9 @@ class _FeedMap extends StatelessWidget {
                       height: 48,
                       child: Tooltip(
                         message: o.what,
-                        child: MouseRegion(
-                          cursor: SystemMouseCursors.click,
-                          child: MapPin(
-                            selected: o == active,
-                            onTap: () => onPick(o.id),
-                          ),
+                        child: MapPin(
+                          selected: o == active,
+                          onTap: () => onPick(o.id),
                         ),
                       ),
                     ),

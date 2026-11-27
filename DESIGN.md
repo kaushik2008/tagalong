@@ -160,7 +160,7 @@ The spacing is balanced to airy:
 - 16px padding inside cards
 - 32px between major sections, 14–16px between stacked cards
 
-Design phone-first at 390 wide. On the web build, center content in a column up to 600px wide, except in a window 900px or wider: there the website uses the whole window, with a side menu in place of the bottom tab bar, cards in a grid, the map beside the feed, and two columns on the other pages. The phone app never does this.
+Design phone-first at 390 wide. The website fills whatever window it is in, in steps: the phone layout under 640px; from 640px a strip of icons in place of the bottom tab bar, with cards in a grid; two columns per page from about 840px; the map beside the feed from about 940px; the full side menu from 1180px. Short windows scroll. The phone app never does this: on a tablet it stays a centered column up to 600px wide.
 
 Typical screen order:
 1. Top bar with a bottom border, on the cream background
@@ -227,6 +227,7 @@ On Feed it shows the next outing. On Outing detail it's "Who's going · 4 of 6" 
 
 ### Chips and filters
 - **Time filters** (Today, Tomorrow, This weekend): white chip; selected chip is navy with white text.
+- **Under the mouse** (laptops) a chip previews its selected color: navy for a time filter, the category's own color for a category filter. The check icon still appears only once it is selected.
 - **Category filters:** white chip with an 8px category-color dot; **selected chip is filled with the category's own color, uses its `on-cat-*` text color, and shows a check icon in place of the dot.** The check means the selection doesn't rely on color alone.
 - Chip rows scroll horizontally and bleed past the right margin.
 
@@ -255,7 +256,13 @@ White, 2px top border, soft upward glow. Five items: Feed, Groups, Post, Friends
 Pinned to the bottom: a white bar with a 2px top border. "2 spots left" in Fraunces 18 with a REPORT link under it, then a full-width gold JOIN OUTING button.
 
 ### Map
-Map preview cards use `map-land`, `map-road` and `map-water`, with a 2px border and hard-md shadow. The selected pin is a 40×40 gold rounded square with a navy pin icon and hard-sm shadow. Other pins are smaller white squares.
+Map preview cards use `map-land`, `map-road` and `map-water`, with a 2px border and hard-md shadow. Pins are gold rounded squares with a navy pin icon and hard-sm shadow. The picked pin, and a pin under the mouse, is a 40×40 navy square with a white icon.
+
+### Date and time pop-ups
+The app's own, not the platform's: a cream panel with the 2px navy border, a Fraunces title, stamped buttons, and Cancel and Done at the bottom. In the calendar the chosen day is a navy square, the days between a first and last day are `avatar-fill`, and today has a gold ring. The time pop-up is two grids of small stamps (hour, minute) and an AM/PM segmented tab.
+
+### Ended outings
+A card whose outing is over is covered by a navy scrim at 35% and its time reads "Ended · …", so it doesn't rely on shade alone.
 
 ## Iconography
 
@@ -263,7 +270,7 @@ Use **Phosphor** (`phosphor_flutter`): regular weight when inactive, fill weight
 
 ## Imagery
 
-Profile photos are the only images. They are square-cropped, sit in a 12px rounded-square frame with a 2px navy border, and get no shadow of their own; the card holding them has the shadow. Without a photo, show initials in Fraunces on `avatar-fill`. No illustrations, gradients or stock art.
+Profile photos are the only images. They are square-cropped (the student frames the square in a crop pop-up before it is uploaded), sit in a 12px rounded-square frame with a 2px navy border, and get no shadow of their own; the card holding them has the shadow. Without a photo, show initials in Fraunces on `avatar-fill`. No illustrations, gradients or stock art.
 
 ## Accessibility
 

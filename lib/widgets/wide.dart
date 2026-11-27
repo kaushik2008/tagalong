@@ -1,21 +1,58 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-/// "Wide" means the website in a laptop-sized window. There the screens
-/// spread out: a side menu instead of the bottom tabs, and columns instead
-/// of one long list.
+/// How the website fits the window it is in. "Wide" means the website in a
+/// window too wide for the phone layout; there the screens spread out in
+/// steps, each taken only when there is room for it:
 ///
-/// The phone app is never wide, and neither is the website on a phone or in
-/// a narrow window: those keep the phone layout exactly as it is.
+///   under 640 px    the phone layout, filling the window
+///   640 and up      [of]: a narrow strip of icons replaces the bottom tabs,
+///                   and lists become grids as wide as they fit
+///   836 and up      [columns]: pages split into two columns
+///   936 and up      [mapBeside]: the feed shows the map beside the list
+///   1180 and up     [fullNav]: the icon strip becomes the full side menu
+///
+/// (The last three are measured on the room left beside the menu.)
+///
+/// The phone app is never wide: it keeps the phone layout on any screen.
 abstract final class Wide {
-  /// True on the website. A variable so tests can try the wide layout.
+  /// True on the website. A variable so tests can try the wide layouts.
   static bool onWeb = kIsWeb;
 
-  /// The window width where the wide layout starts.
-  static const minWidth = 900.0;
+  /// The window width where the phone layout gives way.
+  static const minWidth = 640.0;
+
+  /// The window width where the side menu shows its labels.
+  static const fullNavWidth = 1180.0;
+
+  static double _window(BuildContext context) =>
+      MediaQuery.sizeOf(context).width;
 
   static bool of(BuildContext context) =>
-      onWeb && MediaQuery.sizeOf(context).width >= minWidth;
+      onWeb && _window(context) >= minWidth;
+
+  /// The side menu with its labels, as opposed to the strip of icons.
+  static bool fullNav(BuildContext context) =>
+      onWeb && _window(context) >= fullNavWidth;
+
+  /// How wide the side menu is at this window size.
+  static double navWidth(BuildContext context) => fullNav(context) ? 248 : 76;
+
+  /// The width left for the page beside the menu.
+  static double room(BuildContext context) =>
+      _window(context) - navWidth(context);
+
+  /// Enough room for a page's main and side columns next to each other.
+  static bool columns(BuildContext context) =>
+      of(context) && room(context) >= 760;
+
+  /// Enough room for the map beside the feed's list.
+  static bool mapBeside(BuildContext context) =>
+      of(context) && room(context) >= 860;
+
+  /// The margin at the left and right of a page.
+  static double gutter(BuildContext context) =>
+      room(context) >= 900 ? 40 : 24;
 }
 
 /// Marks a child of an AppPage that moves to the side column when the page

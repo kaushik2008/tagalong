@@ -1000,9 +1000,14 @@ class Repo extends ChangeNotifier {
     return o.groupIds.any((id) => groups[id]?.hasMember(meId) ?? false);
   }
 
-  /// Outings leave the feed 2 hours after they start.
-  bool isUpcoming(Outing o) =>
-      !o.cancelled && o.startsAt.isAfter(now.subtract(const Duration(hours: 2)));
+  /// Still listed and joinable: until 2 hours after it starts, or until it
+  /// ends if that is later (a three-day trip is listed for three days).
+  bool isUpcoming(Outing o) => !o.cancelled && o.listedUntil.isAfter(now);
+
+  /// It is over: its end has passed, or it gave no end and has started.
+  /// These cards are dimmed. (An outing with an end that is still going on
+  /// has started but isn't over.)
+  bool isOver(Outing o) => !(o.endsAt ?? o.startsAt).isAfter(now);
 
   /// It has started, or is over. These go to the end of every list, after
   /// everything still to come. (The feed keeps a started outing for 2
@@ -1024,7 +1029,8 @@ class Repo extends ChangeNotifier {
     final window = timeWindow(filter, now);
     final from = window.from;
     final to = window.to;
-    return (from == null || !o.startsAt.isBefore(from)) &&
+    // By overlap, so a trip that began yesterday still counts as "Today".
+    return (from == null || !(o.endsAt ?? o.startsAt).isBefore(from)) &&
         (to == null || o.startsAt.isBefore(to));
   }
 
@@ -1245,6 +1251,12 @@ class Repo extends ChangeNotifier {
           lat: draft.lat ?? campusCenter.lat,
           lng: draft.lng ?? campusCenter.lng,
           startsAt: date,
+          // Every date of a series is as long as the first.
+          endsAt: switch (draft.endsAt) {
+            final DateTime end => date.add(end.difference(first)),
+            _ => null,
+          },
+          hasEndTime: draft.hasEndTime,
           expectedSize: draft.expectedSize,
           hardLimit: draft.hardLimit,
           requiresApproval: draft.needsApproval,
@@ -1286,6 +1298,10 @@ class Repo extends ChangeNotifier {
         : [target];
     for (final o in toChange) {
       final when = draft.startsAt!;
+      final start = o == target
+          ? when
+          : DateTime(o.startsAt.year, o.startsAt.month, o.startsAt.day,
+              when.hour, when.minute);
       o
         ..what = draft.what.trim()
         ..category = draft.category!
@@ -1293,10 +1309,12 @@ class Repo extends ChangeNotifier {
         ..placeAddress = draft.placeAddress.trim()
         ..lat = draft.lat ?? o.lat
         ..lng = draft.lng ?? o.lng
-        ..startsAt = o == target
-            ? when
-            : DateTime(o.startsAt.year, o.startsAt.month, o.startsAt.day,
-                when.hour, when.minute)
+        ..startsAt = start
+        ..endsAt = switch (draft.endsAt) {
+          final DateTime end => start.add(end.difference(when)),
+          _ => null,
+        }
+        ..hasEndTime = draft.hasEndTime
         ..expectedSize = draft.expectedSize
         ..hardLimit = draft.hardLimit
         ..requiresApproval = draft.needsApproval
@@ -1352,6 +1370,7 @@ class Repo extends ChangeNotifier {
     final o = outing(id)!;
     if (o.cancelled) throw RuleError('This outing was cancelled.');
     if (!canSee(o)) throw RuleError('This outing isn\'t shared with you.');
+    if (!isUpcoming(o)) throw RuleError('This outing is over.');
     if (o.memberIds.contains(meId)) return;
     if (o.requiresApproval) {
       // Whether there is still room is checked when the host accepts.
@@ -1436,6 +1455,20 @@ class Repo extends ChangeNotifier {
     if (d.startsAt == null) throw RuleError('Pick a date and time.');
     if (requireFuture && !d.startsAt!.isAfter(now)) {
       throw RuleError('Pick a time in the future.');
+    }
+    final end = d.endsAt;
+    if (end != null) {
+      final length = end.difference(d.startsAt!);
+      if (length <= Duration.zero) {
+        throw RuleError('The end has to be after the start.');
+      }
+      if (length > const Duration(days: 31)) {
+        throw RuleError('An outing can last up to a month.');
+      }
+      if (d.repeatDays.isNotEmpty && length > const Duration(hours: 24)) {
+        throw RuleError('A repeating outing is one day each time. Take off '
+            'the end date or the repeat days.');
+      }
     }
     if (d.expectedSize < 2 || d.expectedSize > 20) {
       throw RuleError('Group size is 2 to 20.');

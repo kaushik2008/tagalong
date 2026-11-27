@@ -12,6 +12,7 @@ import 'buttons.dart';
 import 'fields.dart';
 import 'friend_picker.dart';
 import 'pick_chip.dart';
+import 'pickers.dart';
 import 'sheets.dart';
 import 'stamp.dart';
 import 'wide.dart';
@@ -51,6 +52,12 @@ class _OutingFormState extends State<OutingForm> {
   late final _cost = TextEditingController(text: costFieldText(_d.estimatedCost));
   late DateTime _date;
   late TimeOfDay _time;
+
+  /// The last day of a range of dates. Null for a one-day outing.
+  DateTime? _endDate;
+
+  /// Null when the host gives no end time.
+  TimeOfDay? _endTime;
   List<Place> _suggestions = const [];
 
   // Place search on the server: asked once typing pauses. The number tells
@@ -69,6 +76,14 @@ class _OutingFormState extends State<OutingForm> {
     if (start != null) {
       _date = dateOnly(start);
       _time = TimeOfDay.fromDateTime(start);
+    }
+    // Editing: show the end the way it was entered.
+    final end = _d.endsAt;
+    if (start != null && end != null) {
+      final severalDays = !_d.hasEndTime ||
+          end.difference(start) >= const Duration(hours: 24);
+      if (severalDays) _endDate = dateOnly(end);
+      if (_d.hasEndTime) _endTime = TimeOfDay.fromDateTime(end);
     }
   }
 
@@ -136,20 +151,64 @@ class _OutingFormState extends State<OutingForm> {
 
   // ---- When ---------------------------------------------------------------
 
+  /// One day, or a first and last day ("Several days" in the calendar).
   Future<void> _pickDate() async {
     final today = dateOnly(RepoScope.read(context).now);
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date.isBefore(today) ? today : _date,
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 365)),
+    final picked = await pickDates(
+      context,
+      start: _date.isBefore(today) ? today : _date,
+      end: _endDate,
+      first: today,
+      last: today.add(const Duration(days: 365)),
     );
-    if (picked != null) setState(() => _date = picked);
+    if (picked == null) return;
+    setState(() {
+      _date = picked.start;
+      _endDate = picked.end;
+    });
   }
 
-  Future<void> _pickTime() async {
-    final picked = await showTimePicker(context: context, initialTime: _time);
-    if (picked != null) setState(() => _time = picked);
+  Future<void> _pickStart() async {
+    final picked =
+        await pickTime(context, title: 'Start time', initial: _time);
+    final time = picked?.time;
+    if (time != null) setState(() => _time = time);
+  }
+
+  /// Optional. The picker offers "No end time" to take it off again.
+  Future<void> _pickEnd() async {
+    final picked = await pickTime(
+      context,
+      title: 'End time',
+      // An hour after the start is the likeliest answer.
+      initial: _endTime ??
+          TimeOfDay(hour: (_time.hour + 1) % 24, minute: _time.minute),
+      allowNone: true,
+    );
+    if (picked != null) setState(() => _endTime = picked.time);
+  }
+
+  /// The end as one moment, from the last day and end time (either, both
+  /// or neither may be given).
+  (DateTime?, bool) _end(DateTime start) {
+    final endDate = _endDate;
+    final endTime = _endTime;
+    if (endTime != null) {
+      final day = endDate ?? _date;
+      var end = DateTime(
+          day.year, day.month, day.day, endTime.hour, endTime.minute);
+      // "10 PM to 1 AM" ends the next morning.
+      if (endDate == null && !end.isAfter(start)) {
+        end = DateTime(
+            day.year, day.month, day.day + 1, endTime.hour, endTime.minute);
+      }
+      return (end, true);
+    }
+    if (endDate != null) {
+      // Only a last day: it runs to the end of that day.
+      return (DateTime(endDate.year, endDate.month, endDate.day, 23, 59), false);
+    }
+    return (null, true);
   }
 
   // ---- Who sees it --------------------------------------------------------
@@ -199,11 +258,15 @@ class _OutingFormState extends State<OutingForm> {
       toast(context, costError);
       return;
     }
+    final start = DateTime(
+        _date.year, _date.month, _date.day, _time.hour, _time.minute);
+    final (end, hasEndTime) = _end(start);
     _d
       ..what = _what.text
       ..estimatedCost = cost
-      ..startsAt = DateTime(
-          _date.year, _date.month, _date.day, _time.hour, _time.minute);
+      ..startsAt = start
+      ..endsAt = end
+      ..hasEndTime = hasEndTime;
     if (_d.placeName.trim().isEmpty) _d.placeName = _where.text;
     widget.onSubmit(_d);
   }
@@ -291,22 +354,37 @@ class _OutingFormState extends State<OutingForm> {
           ],
         ],
       ),
+      // When: one day or a range of dates, a start time and, if the host
+      // wants, an end time.
+      TapField(
+        key: const ValueKey('date-field'),
+        label: _endDate == null ? 'Date' : 'Dates',
+        value: switch (_endDate) {
+          null => dateFieldLabel(_date, repo.now),
+          final last => '${dateFieldLabel(_date, repo.now)} – '
+              '${dateFieldLabel(last, repo.now)}',
+        },
+        onTap: _pickDate,
+      ),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: TapField(
-              label: 'Date',
-              value: dateFieldLabel(_date, repo.now),
-              onTap: _pickDate,
+              key: const ValueKey('start-time-field'),
+              label: 'Starts',
+              value: _time.format(context),
+              onTap: _pickStart,
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: TapField(
-              label: 'Time',
-              value: _time.format(context),
-              onTap: _pickTime,
+              key: const ValueKey('end-time-field'),
+              label: 'Ends (optional)',
+              value: _endTime?.format(context) ?? 'Add a time',
+              muted: _endTime == null,
+              onTap: _pickEnd,
             ),
           ),
         ],
@@ -465,10 +543,10 @@ class _OutingFormState extends State<OutingForm> {
           ],
         );
 
-    // The website on a laptop: what, where and when on the left; size,
-    // cost, who sees it and the button on the right.
-    if (Wide.of(context)) {
-      final split = widget.showCategory ? 4 : 3;
+    // The wide website, where there is room: what, where and when on the
+    // left; size, cost, who sees it and the button on the right.
+    if (Wide.columns(context)) {
+      final split = widget.showCategory ? 5 : 4;
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

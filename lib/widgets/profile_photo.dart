@@ -3,19 +3,28 @@ import 'package:material_ui/material_ui.dart';
 import '../data/repo_scope.dart';
 import '../services/photo_picker.dart';
 import '../theme.dart';
+import '../util/photo.dart';
 import 'app_icon.dart';
 import 'avatar.dart';
 import 'buttons.dart';
 import 'fields.dart';
+import 'photo_crop.dart';
 import 'sheets.dart';
 
-/// Opens the device's picker and puts the chosen picture up as your profile
-/// photo. Does nothing if the picker is closed.
+/// Opens the device's picker, then the crop pop-up, and puts the framed
+/// part up as your profile photo. Does nothing if either is closed.
 Future<void> changePhoto(BuildContext context) async {
   final repo = RepoScope.read(context);
-  final bytes = await PhotoPicker.pick();
-  if (bytes == null || !context.mounted) return;
-  final ok = await tryRule(context, () => repo.setPhoto(bytes));
+  final picked = await PhotoPicker.pick();
+  if (picked == null || !context.mounted) return;
+  // Said before the crop step, which couldn't show it anyway.
+  if (photoType(picked) == null) {
+    toast(context, 'Pick a JPG, PNG or WebP photo.');
+    return;
+  }
+  final cropped = await PhotoCropper.crop(context, picked);
+  if (cropped == null || !context.mounted) return;
+  final ok = await tryRule(context, () => repo.setPhoto(cropped));
   if (ok && context.mounted) toast(context, 'Photo updated.');
 }
 

@@ -1,6 +1,9 @@
 import 'package:intl/intl.dart';
 
+import '../models/outing.dart';
+
 final _time = DateFormat('h:mm a');
+final _timeBare = DateFormat('h:mm');
 final _weekday = DateFormat('E');
 final _monthDay = DateFormat('MMM d');
 
@@ -27,6 +30,41 @@ String dayWord(DateTime t, DateTime now) {
 /// Card and detail line: "Tonight · 8:00 PM", "Sat · 10:00 AM".
 String whenLabel(DateTime t, DateTime now) =>
     '${dayWord(t, now)} · ${clockLabel(t)}';
+
+/// "8:00 – 10:00 PM", or "11:00 AM – 1:00 PM" across noon or midnight.
+String clockRange(DateTime from, DateTime to) {
+  final sameHalf = (from.hour < 12) == (to.hour < 12);
+  return '${sameHalf ? _timeBare.format(from) : clockLabel(from)} – '
+      '${clockLabel(to)}';
+}
+
+/// When an outing is, on a card:
+///   "Tonight · 8:00 PM"            no end given
+///   "Tonight · 8:00 – 10:00 PM"    an end time
+///   "Fri – Sun · 9:00 AM"          a range of dates
+String outingWhen(Outing o, DateTime now) {
+  final end = o.endsAt;
+  if (end == null) return whenLabel(o.startsAt, now);
+  if (!o.isMultiDay) {
+    return '${dayWord(o.startsAt, now)} · ${clockRange(o.startsAt, end)}';
+  }
+  return '${dayWord(o.startsAt, now)} – ${dayWord(end, now)} · '
+      '${clockLabel(o.startsAt)}';
+}
+
+/// The same in full, on the outing's own page:
+///   "Fri, Nov 28 · 9:00 AM to Sun, Nov 30 · 5:00 PM"
+///   "Fri, Nov 28 · 9:00 AM to Sun, Nov 30"   (no end time given)
+String outingWhenLong(Outing o, DateTime now) {
+  final end = o.endsAt;
+  if (end == null || !o.isMultiDay) return outingWhen(o, now);
+  final from = '${dateFieldLabel(o.startsAt, now)} · ${clockLabel(o.startsAt)}';
+  final to = dateFieldLabel(end, now);
+  return o.hasEndTime ? '$from to $to · ${clockLabel(end)}' : '$from to $to';
+}
+
+/// "Fri, Nov 27"
+String dayLabel(DateTime t) => '${_weekday.format(t)}, ${_monthDay.format(t)}';
 
 /// Date field in the forms: "Today, Nov 19", "Mon, Nov 24".
 String dateFieldLabel(DateTime t, DateTime now) {

@@ -210,5 +210,13 @@ begin
     end if;
   end loop;
 
+  -- A few say when they end. (Most don't: an end is optional.)
+  update public.outings set ends_at = starts_at + interval '2 hours'
+  where host_id = pg_temp.demo_id('dev') and what = 'CS 61A midterm review';
+  update public.outings set ends_at = starts_at + interval '3 hours'
+  where host_id = pg_temp.demo_id('alex') and what = 'Board games at Victory Point';
+  update public.outings set ends_at = starts_at + interval '7 hours'
+  where host_id = pg_temp.demo_id('jordan') and what = 'South Bay trip to Santana Row';
+
   raise notice 'Added TagAlong demo data: 10 students, 2 groups, 14 outings.';
 end $$;

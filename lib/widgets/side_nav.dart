@@ -6,6 +6,7 @@ import '../theme.dart';
 import 'app_icon.dart';
 import 'bottom_nav.dart';
 import 'buttons.dart';
+import 'stamp.dart';
 import 'wide.dart';
 
 /// Around the tab screens (feed, groups, friends, profile): the bottom tabs
@@ -50,25 +51,159 @@ class WideFrame extends StatelessWidget {
   }
 }
 
-/// The website's menu on laptops: the same places as the bottom tabs, plus
+/// The website's menu: the same places as the bottom tabs, plus
 /// notifications and settings, with the gold Post button at the top.
+///
+/// In a large window it shows each place's name. In a smaller one it is a
+/// narrow strip of icons (the names appear when the mouse rests on one), so
+/// the page keeps most of the width. See [Wide.fullNav].
 class SideNav extends StatelessWidget {
   const SideNav({super.key, required this.location});
 
   final String location;
 
-  static const width = 248.0;
-
   @override
   Widget build(BuildContext context) {
     final repo = RepoScope.of(context);
+    final full = Wide.fullNav(context);
     final onFeed = location == '/' ||
         location.startsWith('/map') ||
         location.startsWith('/outings') ||
         location == '/new';
 
+    Widget item({
+      Key? key,
+      required AppIconData icon,
+      required AppIconData activeIcon,
+      required String label,
+      required bool active,
+      required String goTo,
+      bool showDot = false,
+    }) =>
+        _SideItem(
+          key: key,
+          icon: icon,
+          activeIcon: activeIcon,
+          label: label,
+          active: active,
+          showLabel: full,
+          showDot: showDot,
+          onTap: () => context.go(goTo),
+        );
+
+    final logo = Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.secondary,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        'TA',
+        style: AppText.h2.copyWith(fontSize: 17, color: AppColors.primary),
+      ),
+    );
+
+    final top = <Widget>[
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => context.go('/'),
+        child: !full
+            ? Center(child: logo)
+            : Row(
+                children: [
+                  logo,
+                  const SizedBox(width: 10),
+                  // Shrinks rather than spilling if the font runs wide.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text.rich(
+                        TextSpan(
+                          style: AppText.h2,
+                          children: [
+                            const TextSpan(text: 'Tag'),
+                            TextSpan(
+                              text: 'Along',
+                              style: Flourish.italic(AppText.h2),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+      const SizedBox(height: 28),
+      if (full)
+        AppButton.primary(
+          'Post an outing',
+          onPressed: () => context.push('/new'),
+        )
+      else
+        Center(
+          child: Tooltip(
+            message: 'Post an outing',
+            child: Stamp(
+              key: const ValueKey('rail-post'),
+              onTap: () => context.push('/new'),
+              semanticLabel: 'Post an outing',
+              color: AppColors.primary,
+              pressedColor: AppColors.primaryPressed,
+              radius: 12,
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              child: const AppIcon(AppIcons.plus, color: AppColors.onPrimary),
+            ),
+          ),
+        ),
+      const SizedBox(height: 24),
+      item(
+        icon: AppIcons.home,
+        activeIcon: AppIcons.homeActive,
+        label: 'Feed',
+        active: onFeed,
+        goTo: '/',
+      ),
+      item(
+        icon: AppIcons.users22,
+        activeIcon: AppIcons.usersActive,
+        label: 'Groups',
+        active: location.startsWith('/groups'),
+        goTo: '/groups',
+      ),
+      item(
+        icon: AppIcons.userPlus,
+        activeIcon: AppIcons.userPlusActive,
+        label: 'Friends',
+        active: location.startsWith('/friends') ||
+            location.startsWith('/people'),
+        goTo: '/friends',
+      ),
+      item(
+        key: const ValueKey('side-notifications'),
+        icon: AppIcons.bell,
+        activeIcon: AppIcons.bellActive,
+        label: 'Notifications',
+        active: location.startsWith('/notifications'),
+        showDot: repo.hasNews,
+        goTo: '/notifications',
+      ),
+      item(
+        icon: AppIcons.user,
+        activeIcon: AppIcons.userActive,
+        label: 'Profile',
+        active: location.startsWith('/me'),
+        goTo: '/me',
+      ),
+    ];
+
     return Container(
-      width: width,
+      width: Wide.navWidth(context),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         border: Border(right: appBorderSide),
@@ -78,108 +213,33 @@ class SideNav extends StatelessWidget {
       child: Material(
         type: MaterialType.transparency,
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 24, 18, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => context.go('/'),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: AppColors.secondary,
-                          borderRadius: BorderRadius.circular(12),
+          // Settings sits at the bottom of a tall window. In a short one
+          // the whole menu scrolls instead of being cut off.
+          child: LayoutBuilder(
+            builder: (context, box) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: box.maxHeight),
+                child: IntrinsicHeight(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                        full ? 18 : 10, 24, full ? 18 : 10, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ...top,
+                        const Spacer(),
+                        item(
+                          icon: AppIcons.gear,
+                          activeIcon: AppIcons.gearActive,
+                          label: 'Settings',
+                          active: location.startsWith('/settings'),
+                          goTo: '/settings',
                         ),
-                        child: Text(
-                          'TA',
-                          style: AppText.h2.copyWith(
-                            fontSize: 17,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      // Shrinks rather than spilling if the font runs wide.
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text.rich(
-                            TextSpan(
-                              style: AppText.h2,
-                              children: [
-                                const TextSpan(text: 'Tag'),
-                                TextSpan(
-                                  text: 'Along',
-                                  style: Flourish.italic(AppText.h2),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 28),
-                AppButton.primary(
-                  'Post an outing',
-                  onPressed: () => context.push('/new'),
-                ),
-                const SizedBox(height: 24),
-                _SideItem(
-                  icon: AppIcons.home,
-                  activeIcon: AppIcons.homeActive,
-                  label: 'Feed',
-                  active: onFeed,
-                  onTap: () => context.go('/'),
-                ),
-                _SideItem(
-                  icon: AppIcons.users22,
-                  activeIcon: AppIcons.usersActive,
-                  label: 'Groups',
-                  active: location.startsWith('/groups'),
-                  onTap: () => context.go('/groups'),
-                ),
-                _SideItem(
-                  icon: AppIcons.userPlus,
-                  activeIcon: AppIcons.userPlusActive,
-                  label: 'Friends',
-                  active: location.startsWith('/friends') ||
-                      location.startsWith('/people'),
-                  onTap: () => context.go('/friends'),
-                ),
-                _SideItem(
-                  key: const ValueKey('side-notifications'),
-                  icon: AppIcons.bell,
-                  activeIcon: AppIcons.bellActive,
-                  label: 'Notifications',
-                  active: location.startsWith('/notifications'),
-                  showDot: repo.hasNews,
-                  onTap: () => context.go('/notifications'),
-                ),
-                _SideItem(
-                  icon: AppIcons.user,
-                  activeIcon: AppIcons.userActive,
-                  label: 'Profile',
-                  active: location.startsWith('/me'),
-                  onTap: () => context.go('/me'),
-                ),
-                const Spacer(),
-                _SideItem(
-                  icon: AppIcons.gear,
-                  activeIcon: AppIcons.gearActive,
-                  label: 'Settings',
-                  active: location.startsWith('/settings'),
-                  onTap: () => context.go('/settings'),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -196,6 +256,7 @@ class _SideItem extends StatefulWidget {
     required this.label,
     required this.active,
     required this.onTap,
+    required this.showLabel,
     this.showDot = false,
   });
 
@@ -204,6 +265,9 @@ class _SideItem extends StatefulWidget {
   final String label;
   final bool active;
   final VoidCallback onTap;
+
+  /// False in the narrow strip: just the icon, with the name as a tooltip.
+  final bool showLabel;
 
   /// A gold dot: there is something new.
   final bool showDot;
@@ -219,59 +283,82 @@ class _SideItemState extends State<_SideItem> {
   Widget build(BuildContext context) {
     final active = widget.active;
     final ink = active ? AppColors.onSecondary : AppColors.onSurface;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Semantics(
-        button: true,
-        selected: active,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 80),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              // The current page is the navy pill with the filled icon, the
-              // same as the active bottom tab.
-              decoration: BoxDecoration(
-                color: active
-                    ? AppColors.secondary
-                    : (_hovered ? AppColors.avatarFill : AppColors.surface),
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: active ? AppShadows.sm : null,
-              ),
-              child: Row(
-                children: [
-                  AppIcon(active ? widget.activeIcon : widget.icon, color: ink),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      AppText.caps(widget.label),
-                      semanticsLabel: widget.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.chip.copyWith(color: ink),
-                    ),
-                  ),
-                  if (widget.showDot)
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        shape: BoxShape.circle,
-                        border: active ? null : appBorder,
-                      ),
-                    ),
-                ],
-              ),
+    final icon = AppIcon(active ? widget.activeIcon : widget.icon, color: ink);
+    final dot = Container(
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        shape: BoxShape.circle,
+        border: active && widget.showLabel ? null : appBorder,
+      ),
+    );
+
+    final Widget content;
+    if (widget.showLabel) {
+      content = Row(
+        children: [
+          icon,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              AppText.caps(widget.label),
+              semanticsLabel: widget.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.chip.copyWith(color: ink),
             ),
+          ),
+          if (widget.showDot) dot,
+        ],
+      );
+    } else {
+      content = Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          icon,
+          if (widget.showDot) Positioned(top: -4, right: 8, child: dot),
+        ],
+      );
+    }
+
+    final button = Semantics(
+      button: true,
+      selected: active,
+      label: widget.showLabel ? null : widget.label,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 80),
+            height: 44,
+            padding: EdgeInsets.symmetric(
+                horizontal: widget.showLabel ? 12 : 0),
+            // The current page is the navy pill with the filled icon, the
+            // same as the active bottom tab.
+            decoration: BoxDecoration(
+              color: active
+                  ? AppColors.secondary
+                  : (_hovered ? AppColors.avatarFill : AppColors.surface),
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: active ? AppShadows.sm : null,
+            ),
+            child: content,
           ),
         ),
       ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: widget.showLabel
+          ? button
+          : Tooltip(message: widget.label, child: button),
     );
   }
 }

@@ -113,11 +113,15 @@ class TapField extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onTap,
+    this.muted = false,
   });
 
   final String label;
   final String value;
   final VoidCallback onTap;
+
+  /// Shows [value] as a hint ("Add a time"): nothing is chosen yet.
+  final bool muted;
 
   @override
   Widget build(BuildContext context) {
@@ -133,7 +137,9 @@ class TapField extends StatelessWidget {
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppText.bodyMedium,
+          style: muted
+              ? AppText.body.copyWith(color: AppColors.onSurfaceVariant)
+              : AppText.bodyMedium,
         ),
       ),
     );
