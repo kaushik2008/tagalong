@@ -351,7 +351,9 @@ end $$;
 -- 5. Joining: hard limits, leaving, approval
 -- ---------------------------------------------------------------------------
 do $$
-declare v_card public.outing_cards;
+declare
+  v_card public.outing_cards;
+  v_claim jsonb;
 begin
   perform tests.act_as('kaushik');
   -- Shared with friends (Jordan) and the group (Maya), so joining is instant.
@@ -458,6 +460,65 @@ begin
   perform public.respond_join_request(tests.made('ask first'), tests.id('maya'), true);
   assert (select going_count from public.outing_cards
           where id = tests.made('ask first')) = 2;
+
+  -- Notifications for requests. The host was told when Maya asked...
+  assert (select count(*) from public.notifications
+          where outing_id = tests.made('ask first') and kind = 'join_request'
+            and actor_id = tests.id('maya')) = 1, 'the host is told someone asked';
+  -- ...and the request she took back on the other outing needs no answer.
+  assert (select read_at is not null and status = 'sent' from public.notifications
+          where outing_id = tests.made('public') and kind = 'join_request'),
+    'a withdrawn request stops waiting for the host';
+
+  -- Maya is told she is in, and sees only her own notifications.
+  perform tests.act_as('maya');
+  assert (select count(*) from public.notifications
+          where outing_id = tests.made('ask first') and kind = 'request_accepted'
+            and actor_id = tests.id('kaushik') and read_at is null) = 1,
+    'the person who asked is told the answer';
+  assert (select count(*) from public.notifications where kind = 'join_request') = 0,
+    'the host''s notifications are the host''s';
+
+  -- Priya asks and is declined, twice. The host's row names whoever asked
+  -- last; Priya's "declined" comes back as new the second time.
+  perform tests.act_as('priya');
+  assert public.join_outing(tests.made('ask first')) = 'requested';
+  perform tests.act_as('kaushik');
+  assert (select actor_id from public.notifications
+          where outing_id = tests.made('ask first') and kind = 'join_request')
+         = tests.id('priya'), 'one row per outing, naming the latest person';
+  perform public.respond_join_request(tests.made('ask first'), tests.id('priya'), false);
+  perform tests.act_as('priya');
+  assert (select count(*) from public.notifications where kind = 'request_declined') = 1;
+  update public.notifications set read_at = now() where kind = 'request_declined';
+  perform public.join_outing(tests.made('ask first'));
+  perform tests.act_as('kaushik');
+  perform public.respond_join_request(tests.made('ask first'), tests.id('priya'), false);
+  perform tests.act_as('priya');
+  assert (select count(*) from public.notifications
+          where kind = 'request_declined' and read_at is null) = 1,
+    'a second answer is one notification, unread again';
+
+  -- Phone notifications are handed to the server, once each, and to nobody
+  -- else.
+  perform tests.fails(
+    format($q$ select public.claim_request_notifications(%L, %L) $q$,
+           tests.made('ask first'), tests.id('kaushik')),
+    '%permission denied%');
+  perform tests.act_as_owner();
+  v_claim := public.claim_request_notifications(
+    tests.made('ask first'), tests.id('kaushik'));
+  assert jsonb_array_length(v_claim) = 2, 'the host''s answers: Maya and Priya';
+  assert v_claim::text like '%accepted your request%'
+     and v_claim::text like '%declined your request%', v_claim::text;
+  assert jsonb_array_length(public.claim_request_notifications(
+    tests.made('ask first'), tests.id('kaushik'))) = 0, 'each is handed out once';
+  v_claim := public.claim_request_notifications(
+    tests.made('ask first'), tests.id('priya'));
+  assert jsonb_array_length(v_claim) = 1
+     and v_claim -> 0 ->> 'user_id' = tests.id('kaushik')::text
+     and v_claim -> 0 ->> 'body' like '%asked to join%',
+    'Priya''s request is the host''s phone notification';
 
   perform tests.act_as_owner();
 end $$;
@@ -733,7 +794,8 @@ begin
   -- The inbox: she can mark her own read, and change nothing else.
   update public.notifications set read_at = now() where read_at is null;
   get diagnostics v_marked = row_count;
-  assert v_marked = 1, 'marking read touches only her own notification';
+  -- Hers are this invitation and "accepted" from the approval test above.
+  assert v_marked = 2, 'marking read touches only her own notifications';
   perform tests.fails(
     $q$ update public.notifications set status = 'failed' $q$, '%permission denied%');
   perform tests.fails(

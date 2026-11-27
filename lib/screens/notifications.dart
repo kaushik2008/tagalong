@@ -11,9 +11,10 @@ import '../widgets/sheets.dart';
 
 /// Notifications inbox  ·  /notifications
 ///
-/// Outings that were shared with you, and outings you joined that were
-/// cancelled. This is how "app notification" alerts are seen (F11, F12).
-/// People asking to join an outing you host (F9) are listed first.
+/// Outings that were shared with you, outings you joined that were
+/// cancelled, and the host's answer when you asked to join one. This is how
+/// "app notification" alerts are seen (F9, F11, F12).
+/// People asking to join an outing you host are listed first.
 /// There is no Figma frame for it; it is built from the same top bar and
 /// list rows as the Friends and Groups pages.
 class NotificationsScreen extends StatefulWidget {
@@ -54,8 +55,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       children: [
         const TopBar(title: 'Notifications'),
         if (items.isEmpty && requests.isEmpty)
-          const EmptyNote('Nothing yet. When someone shares an outing with '
-              'you, or cancels one you joined, it shows up here.'),
+          const EmptyNote('Nothing yet. Invitations, cancellations, people '
+              'asking to join your outings and answers to your own requests '
+              'show up here.'),
         // These stay until you answer them on the outing's page.
         if (requests.isNotEmpty) ...[
           Text('Waiting for your answer', style: AppText.section),
@@ -86,6 +88,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       title: switch (n.kind) {
         NotificationKind.invite => '${host.firstName} invited you',
         NotificationKind.cancelled => '${host.firstName} cancelled an outing',
+        NotificationKind.requestAccepted =>
+          '${host.firstName} accepted your request',
+        NotificationKind.requestDeclined =>
+          '${host.firstName} declined your request',
+        // Not listed here (see Repo.notifications), but every kind has words.
+        NotificationKind.joinRequest =>
+          '${repo.person(n.actorId ?? outing.hostId).firstName} asked to join',
       },
       // Time first: when the line is too long, it is the name that is cut.
       subtitle: '${whenLabel(outing.startsAt, repo.now)} · ${outing.what}',

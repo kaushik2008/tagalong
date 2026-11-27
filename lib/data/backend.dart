@@ -123,6 +123,12 @@ abstract class Backend {
   /// (see [claimDeviceTexts]). 0 when there are none, or it didn't run.
   Future<int> notifyOuting(String id);
 
+  /// The notify-request function: sends the phone notification for what
+  /// this student just did on the outing (asked to join, or answered a
+  /// request). The inbox row is already written by the database; this is
+  /// best effort and never throws.
+  Future<void> notifyRequest(String outingId);
+
   /// claim_device_sms_targets(): the invitation and the phone numbers still
   /// waiting for it. Host only. Each number is handed out once.
   Future<DeviceTexts> claimDeviceTexts(String outingId);

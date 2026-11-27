@@ -14,6 +14,7 @@ supabase/
     …05_alerts.sql     who gets alerted and how; who may call what
   functions/
     notify-outing/     sends pushes, texts and calls for a new outing
+    notify-request/    pushes "asked to join", "accepted" and "declined"
     verify-phone/      confirms a phone number with a one-time code
     twilio-inbound/    a STOP reply switches someone back to app alerts
     places-search/     Google Places search, with the key kept on the server
@@ -138,6 +139,7 @@ Every call is in `lib/data/supabase_backend.dart`.
 | Post, edit, cancel | `create_outing`, `update_outing`, `cancel_outing` | F2 |
 | Join (or ask to), leave | `join_outing`, `leave_outing` | F5, F9 |
 | Accept or decline someone asking to join | `respond_join_request` | F9 |
+| Send the phone notification for a request or an answer | the `notify-request` Edge Function | F9 |
 | Search for a place | the `places-search` Edge Function | F2 |
 | Hear about changes live | Realtime on `outings`, `outing_members` and `notifications` | F5, F12 |
 | Show the inbox, mark it read | a read of `notifications`, and an update of `read_at` | F12 |
@@ -180,6 +182,12 @@ migration files. Errors come back as a sentence the app can show as is
   it on for every public row however it was written, and a check constraint
   backs it up. `join_outing` then records a request instead of a join, and
   the host answers with `respond_join_request`.
+- **Request notifications:** `join_outing` writes a `join_request`
+  notification for the host, and `respond_join_request` writes
+  `request_accepted` or `request_declined` for the person who asked
+  (`…27000004_request_notifications.sql`). `notifications.actor_id` says who
+  asked or who answered. The `notify-request` function then sends the phone
+  notification; `claim_request_notifications` hands each one to it once.
 - **Repeating outings:** `create_outing` makes one outing per matching date
   for 4 weeks, in Pacific time so the hour survives daylight saving.
 - **Alerts:** `queue_outing_notifications` in `…05_alerts.sql`. One per person
@@ -211,7 +219,7 @@ reports).
   approval there too.
 - **Blocking hides both ways.** The PRD says you stop seeing their outings;
   here they also stop seeing yours, and can't send you a friend request.
-- **More functions than the PRD's 17:** 26 database functions, 2 views and 4
+- **More functions than the PRD's 17:** 27 database functions, 2 views and 5
   Edge Functions.
 
 ## How this was tested

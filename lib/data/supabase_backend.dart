@@ -129,7 +129,7 @@ class SupabaseBackend implements Backend {
               .limit(1000),
           _client
               .from('notifications')
-              .select('id,outing_id,kind,read_at,created_at')
+              .select('id,outing_id,kind,actor_id,read_at,created_at')
               .order('created_at', ascending: false)
               .limit(50),
         ]);
@@ -334,6 +334,16 @@ class SupabaseBackend implements Backend {
     } catch (e) {
       debugPrint('notify-outing did not run: $e');
       return 0;
+    }
+  }
+
+  @override
+  Future<void> notifyRequest(String outingId) async {
+    try {
+      await _client.functions
+          .invoke('notify-request', body: {'outing_id': outingId});
+    } catch (e) {
+      debugPrint('notify-request did not run: $e');
     }
   }
 

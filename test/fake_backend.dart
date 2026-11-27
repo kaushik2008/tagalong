@@ -286,6 +286,10 @@ class FakeBackend implements Backend {
     }
   }
 
+  @override
+  Future<void> notifyRequest(String outingId) async =>
+      _did('notify-request $outingId');
+
   /// How many texts notify-outing leaves for the host's phone (free mode).
   int deviceTextsWaiting = 0;
 

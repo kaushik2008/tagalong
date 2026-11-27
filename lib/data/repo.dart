@@ -717,10 +717,15 @@ class Repo extends ChangeNotifier {
 
   // ---- Notifications (F12) ------------------------------------------------
 
-  /// Your inbox, newest first: outings shared with you, and outings you
-  /// joined that were cancelled.
+  /// Your inbox, newest first: outings shared with you, outings you joined
+  /// that were cancelled, and answers to your requests to join. People
+  /// asking to join your own outings aren't in this list; they are
+  /// [joinRequestsForMe], which shows who is still waiting.
   List<AppNotification> get notifications => _notifications
-      .where((n) => n.userId == meId && outing(n.outingId) != null)
+      .where((n) =>
+          n.userId == meId &&
+          n.kind != NotificationKind.joinRequest &&
+          outing(n.outingId) != null)
       .toList()
     ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
@@ -765,6 +770,22 @@ class Repo extends ChangeNotifier {
   /// Connected mode: where to send this student's phone notifications.
   Future<void> setPushToken(String? token) async {
     await _backend?.setPushToken(token);
+  }
+
+  /// Demo mode's version of the request notifications the database writes:
+  /// one per person, outing and kind, which comes back as new each time.
+  void _notifyAgain(Outing o, NotificationKind kind,
+      {required String to, required String from}) {
+    _notifications.removeWhere(
+        (n) => n.userId == to && n.outingId == o.id && n.kind == kind);
+    _notifications.add(AppNotification(
+      id: newId('n'),
+      userId: to,
+      outingId: o.id,
+      kind: kind,
+      actorId: from,
+      createdAt: now,
+    ));
   }
 
   /// Demo mode's stand-in for the notify-outing function.
@@ -1221,8 +1242,14 @@ class Repo extends ChangeNotifier {
   /// approves people first ([Outing.requiresApproval]), this sends a request
   /// instead and you are going only once the host accepts.
   Future<void> joinOuting(String id) async {
-    if (!isDemo) {
+    final b = _backend;
+    if (b != null) {
       await _send((b) => b.joinOuting(id));
+      // It was a request: the host's phone is told. (The database has
+      // already put it in their inbox.)
+      if (outing(id)?.requestedIds.contains(meId) ?? false) {
+        unawaited(b.notifyRequest(id));
+      }
       return;
     }
     final o = outing(id)!;
@@ -1231,7 +1258,11 @@ class Repo extends ChangeNotifier {
     if (o.memberIds.contains(meId)) return;
     if (o.requiresApproval) {
       // Whether there is still room is checked when the host accepts.
-      if (!o.requestedIds.contains(meId)) o.requestedIds.add(meId);
+      if (!o.requestedIds.contains(meId)) {
+        o.requestedIds.add(meId);
+        _notifyAgain(o, NotificationKind.joinRequest,
+            to: o.hostId, from: meId);
+      }
       _changed();
       return;
     }
@@ -1250,7 +1281,16 @@ class Repo extends ChangeNotifier {
     final o = outing(id)!;
     if (o.hostId == meId) throw RuleError('Hosts cancel instead of leaving.');
     o.memberIds.remove(meId);
-    o.requestedIds.remove(meId);
+    if (o.requestedIds.remove(meId)) {
+      // A request taken back no longer needs the host's attention.
+      for (final n in _notifications) {
+        if (n.outingId == o.id &&
+            n.kind == NotificationKind.joinRequest &&
+            n.actorId == meId) {
+          n.readAt ??= now;
+        }
+      }
+    }
     _changed();
   }
 
@@ -1258,9 +1298,12 @@ class Repo extends ChangeNotifier {
   /// to join (F9).
   Future<void> respondJoinRequest(String outingId, String userId,
       {required bool accept}) async {
-    if (!isDemo) {
+    final b = _backend;
+    if (b != null) {
       await _send(
           (b) => b.respondJoinRequest(outingId, userId, accept: accept));
+      // The person who asked hears the answer on their phone too.
+      unawaited(b.notifyRequest(outingId));
       return;
     }
     final o = outing(outingId)!;
@@ -1273,6 +1316,13 @@ class Repo extends ChangeNotifier {
     if (accept && o.isFull) throw RuleError('This outing is full.');
     o.requestedIds.remove(userId);
     if (accept) o.memberIds.add(userId);
+    _notifyAgain(
+        o,
+        accept
+            ? NotificationKind.requestAccepted
+            : NotificationKind.requestDeclined,
+        to: userId,
+        from: meId);
     _changed();
   }
 

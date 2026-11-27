@@ -105,11 +105,23 @@ class Snapshot {
       },
       notifications: [
         for (final row in notifications.cast<Map<String, dynamic>>())
-          notificationFromRow(row, meId),
+          // A kind this version of the app doesn't know is left out, not
+          // shown as something it isn't.
+          if (notificationKinds.containsKey(row['kind']))
+            notificationFromRow(row, meId),
       ]..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
     );
   }
 }
+
+/// The database's name for each kind of notification.
+const notificationKinds = {
+  'invite': NotificationKind.invite,
+  'cancelled': NotificationKind.cancelled,
+  'join_request': NotificationKind.joinRequest,
+  'request_accepted': NotificationKind.requestAccepted,
+  'request_declined': NotificationKind.requestDeclined,
+};
 
 AppNotification notificationFromRow(Map<String, dynamic> row, String userId) {
   final readAt = row['read_at'] as String?;
@@ -117,9 +129,8 @@ AppNotification notificationFromRow(Map<String, dynamic> row, String userId) {
     id: row['id'] as String,
     userId: userId,
     outingId: row['outing_id'] as String,
-    kind: row['kind'] == 'cancelled'
-        ? NotificationKind.cancelled
-        : NotificationKind.invite,
+    kind: notificationKinds[row['kind']] ?? NotificationKind.invite,
+    actorId: row['actor_id'] as String?,
     createdAt: DateTime.parse(row['created_at'] as String).toLocal(),
     readAt: readAt == null ? null : DateTime.parse(readAt).toLocal(),
   );

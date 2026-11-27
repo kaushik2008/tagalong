@@ -360,11 +360,26 @@ void main() {
   });
 
   group('the inbox', () {
-    test('lists invitations and cancellations', () async {
+    test('lists invitations, cancellations and answers to requests', () async {
       final (repo, _) = await _signedIn();
       final inbox = repo.notifications;
-      expect(inbox.length, 2);
-      expect(repo.unreadNotificationCount, 2);
+      expect(inbox.length, 3);
+      expect(repo.unreadNotificationCount, 3);
+
+      // Noah accepted Maya's request to join his pizza outing.
+      final accepted =
+          inbox.firstWhere((n) => n.kind == NotificationKind.requestAccepted);
+      expect(repo.outing(accepted.outingId)!.what, 'Pizza at Cheese Board');
+      expect(accepted.actorId, _idOf(repo, 'Noah Chen'));
+      expect(repo.outing(accepted.outingId)!.memberIds, contains(repo.meId));
+
+      // Dev asking to join her study session isn't a row in this list: it
+      // is under "Waiting for your answer", for as long as he is waiting.
+      expect(inbox.where((n) => n.kind == NotificationKind.joinRequest),
+          isEmpty);
+      final waiting = repo.joinRequestsForMe.single;
+      expect(waiting.outing.what, 'Data 8 study session');
+      expect(waiting.userId, _idOf(repo, 'Dev Patel'));
 
       final invite =
           inbox.firstWhere((n) => n.kind == NotificationKind.invite);
@@ -381,7 +396,7 @@ void main() {
       await repo.markNotificationsRead();
       expect(fake.calls, ['notifications read']);
       expect(repo.unreadNotificationCount, 0);
-      expect(repo.notifications.length, 2, reason: 'read ones stay listed');
+      expect(repo.notifications.length, 3, reason: 'read ones stay listed');
 
       // Nothing unread: nothing is sent.
       await repo.markNotificationsRead();
@@ -521,21 +536,72 @@ void main() {
       final (repo, fake) = await _signedIn();
       final mine = repo.outings.firstWhere(
           (o) => o.hostId == repo.meId && !o.cancelled && repo.isUpcoming(o));
-      final asker = repo.people.keys
-          .firstWhere((id) => id != repo.meId && !mine.memberIds.contains(id));
-      expect(repo.joinRequestsForMe, isEmpty);
+      final asker = repo.people.keys.firstWhere((id) =>
+          id != repo.meId &&
+          !mine.memberIds.contains(id) &&
+          !mine.requestedIds.contains(id));
+      bool waiting() => repo.joinRequestsForMe
+          .any((r) => r.outing.id == mine.id && r.userId == asker);
+      expect(waiting(), isFalse);
 
       fake.someoneAsksToJoin(mine.id, asker);
       // Changes are gathered for a moment before reloading.
       await Future<void>.delayed(const Duration(milliseconds: 600));
-      expect(repo.joinRequestsForMe.single.userId, asker);
+      expect(waiting(), isTrue);
       expect(repo.hasNews, isTrue);
 
       await repo.respondJoinRequest(mine.id, asker, accept: true);
-      expect(fake.calls.last,
-          'respond_join_request ${mine.id} $asker accept=true');
+      await pumpEventQueue();
+      // The answer is saved, then the asker's phone is told.
+      expect(fake.calls.sublist(fake.calls.length - 2), [
+        'respond_join_request ${mine.id} $asker accept=true',
+        'notify-request ${mine.id}',
+      ]);
       expect(repo.outing(mine.id)!.memberIds, contains(asker));
-      expect(repo.joinRequestsForMe, isEmpty);
+      expect(waiting(), isFalse);
+    });
+
+    test('asking to join tells the host\'s phone; an instant join doesn\'t',
+        () async {
+      final (repo, fake) = await _signedIn();
+      // Open to everyone, so this is a request.
+      final dinner = _outingNamed(repo, 'Dinner at Crossroads');
+      await repo.joinOuting(dinner.id);
+      await pumpEventQueue();
+      expect(fake.calls, contains('notify-request ${dinner.id}'));
+
+      // A group outing: she is simply in, and nobody needs telling.
+      final gym = _outingNamed(repo, 'Gym session at the RSF');
+      await repo.joinOuting(gym.id);
+      await pumpEventQueue();
+      expect(fake.calls, isNot(contains('notify-request ${gym.id}')));
+    });
+
+    test('a kind of notification this app doesn\'t know is left out', () {
+      final rows = loadFixture();
+      (rows['notifications'] as List).add({
+        'id': '00000000-0000-4000-8000-00000000ffff',
+        'outing_id': (rows['outings'] as List).first['id'],
+        'kind': 'something_new',
+        'actor_id': null,
+        'read_at': null,
+        'created_at': '2026-11-20T00:00:00Z',
+      });
+      final parsed = Snapshot.fromRows(
+        me: rows['me'] as Map<String, dynamic>,
+        profiles: rows['profiles'] as List,
+        groups: rows['groups'] as List,
+        friendships: rows['friendships'] as List,
+        blocks: rows['blocks'] as List,
+        outings: rows['outings'] as List,
+        notifications: rows['notifications'] as List,
+      );
+      expect(parsed.notifications.map((n) => n.kind).toSet(), {
+        NotificationKind.joinRequest,
+        NotificationKind.requestAccepted,
+        NotificationKind.invite,
+        NotificationKind.cancelled,
+      });
     });
 
     test('posting sends the "approve requests" choice', () async {

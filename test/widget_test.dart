@@ -250,10 +250,35 @@ void main() {
           findsOneWidget);
       await tester.tap(find.text('Ask to join'));
       await tester.pumpAndSettle();
-      expect(fake.calls.last, startsWith('join_outing '));
+      // The request is saved, then the host's phone is told.
+      expect(fake.calls.sublist(fake.calls.length - 2), [
+        startsWith('join_outing '),
+        startsWith('notify-request '),
+      ]);
       expect(find.text('Withdraw request'), findsOneWidget);
 
       // Take the app down before the Repo, which owns a reload timer.
+      await tester.pumpWidget(const SizedBox());
+      repo.dispose();
+    });
+
+    testWidgets('the inbox shows who is waiting and the answers received',
+        (tester) async {
+      final fake = FakeBackend();
+      final repo = Repo(clock: () => fixtureNow, backend: fake);
+      await tester.pumpWidget(TagAlongApp(repo: repo));
+      fake.userSignsIn();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('notifications-bell')));
+      await tester.pumpAndSettle();
+      // Dev is waiting on Maya's study session...
+      expect(find.text('Waiting for your answer'), findsOneWidget);
+      expect(find.text('Dev asked to join'), findsOneWidget);
+      // ...and Noah has let her into his pizza outing.
+      expect(find.text('Noah accepted your request'), findsOneWidget);
+      expect(find.text('Jordan invited you'), findsOneWidget);
+
       await tester.pumpWidget(const SizedBox());
       repo.dispose();
     });

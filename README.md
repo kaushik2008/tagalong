@@ -96,9 +96,13 @@ first. Join reads "Ask to join", and the person waits until the host taps
 Accept or Decline on the outing's page. For an outing shared only with
 friends or groups it's the host's choice: the "Approve each person before
 they join" box under "Who sees it" (ticked and locked while Everyone is
-selected). Requests waiting for you are listed at the top of the inbox and
-light the bell. The person who asked isn't notified of the answer; the
-outing's page shows it. The database enforces this, not just the form.
+selected). The database enforces this, not just the form.
+
+Both sides are notified. When someone asks to join your outing, your phone
+gets a notification (Android) and the request is listed at the top of your
+inbox, with the bell lit, until you answer. When the host accepts or
+declines, the person who asked gets a phone notification and a line in their
+inbox ("Alex accepted your request").
 
 **Distances:** "Nearest first" asks for your location the first time you tap
 it (the phone's, or the browser's on the web). Until you allow it, and

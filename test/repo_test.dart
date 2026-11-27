@@ -191,6 +191,43 @@ void main() {
       expect(friends.requiresApproval, isFalse);
     });
 
+    test('the host hears about a request, and the asker hears the answer',
+        () async {
+      final repo = _repo();
+      final outing = await repo.createOuting(_draft());
+
+      repo.signIn('jordan@berkeley.edu');
+      await repo.joinOuting(outing.id);
+      repo.signIn('maya@berkeley.edu');
+      await repo.joinOuting(outing.id);
+
+      repo.signInAsDemoUser();
+      await repo.respondJoinRequest(outing.id, 'jordan', accept: true);
+      await repo.respondJoinRequest(outing.id, 'maya', accept: false);
+
+      NotificationKind? heard() => repo.notifications
+          .where((n) => n.outingId == outing.id)
+          .map((n) => n.kind)
+          .singleOrNull;
+      repo.signIn('jordan@berkeley.edu');
+      expect(heard(), NotificationKind.requestAccepted);
+      final answer =
+          repo.notifications.firstWhere((n) => n.outingId == outing.id);
+      expect(answer.unread, isTrue);
+      expect(answer.actorId, demoUserId);
+      repo.signIn('maya@berkeley.edu');
+      expect(heard(), NotificationKind.requestDeclined);
+
+      // Maya asks again and is declined again: still one notice, new again.
+      await repo.markNotificationsRead();
+      await repo.joinOuting(outing.id);
+      repo.signInAsDemoUser();
+      await repo.respondJoinRequest(outing.id, 'maya', accept: false);
+      repo.signIn('maya@berkeley.edu');
+      expect(heard(), NotificationKind.requestDeclined);
+      expect(repo.unreadNotificationCount, 1);
+    });
+
     test('a request to join can be taken back', () async {
       final repo = _repo();
       final outing = await repo.createOuting(_draft()..requiresApproval = true);
