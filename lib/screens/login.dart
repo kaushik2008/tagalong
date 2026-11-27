@@ -154,16 +154,24 @@ class _BrandPanel extends StatelessWidget {
           Text(AppText.caps('Berkeley students only'),
               style: AppText.label.copyWith(color: AppColors.primary)),
           const SizedBox(height: 14),
-          Text.rich(
-            TextSpan(
-              style: big,
-              children: [
-                const TextSpan(text: 'Going somewhere?\nBring '),
-                TextSpan(
-                  text: 'someone.',
-                  style: Flourish.italic(big).copyWith(color: AppColors.primary),
-                ),
-              ],
+          // Two lines, always: in a narrower window the headline shrinks
+          // to fit rather than breaking in the middle of a word.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text.rich(
+              key: const ValueKey('sign-in-headline'),
+              TextSpan(
+                style: big,
+                children: [
+                  const TextSpan(text: 'Going somewhere?\nBring '),
+                  TextSpan(
+                    text: 'someone.',
+                    style:
+                        Flourish.italic(big).copyWith(color: AppColors.primary),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 20),

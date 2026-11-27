@@ -768,6 +768,16 @@ void main() {
       expect(tester.getCenter(label('Continue with Google')).dx,
           greaterThan(720));
       expect(find.byType(SideNav), findsNothing);
+
+      // In a narrower window the headline shrinks to stay on its two lines
+      // (it used to break in the middle of "somewhere"), inside its half.
+      final headline = find.byKey(const ValueKey('sign-in-headline'));
+      final lines = tester.getSize(headline).height;
+      tester.view.physicalSize = const Size(920, 700);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(headline).height, lines,
+          reason: 'still two lines, not three');
+      expect(tester.getRect(headline).right, lessThan(460));
     });
 
     testWidgets('a mid-size window gets icons for the menu and no side map',
