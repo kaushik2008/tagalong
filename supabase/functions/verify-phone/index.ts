@@ -52,7 +52,9 @@ Deno.serve(async (req) => {
 
     const twilio = twilioConfig();
     if (!twilio || !twilio.verifyServiceSid) {
-      return json({ error: "Phone confirmation isn't set up yet." }, 503);
+      // 501, not 503: when a function answered 503, Supabase held the request
+    // for minutes and then returned an empty reply instead of this message.
+      return json({ error: "Phone confirmation isn't set up yet." }, 501);
     }
     const verifyUrl =
       `https://verify.twilio.com/v2/Services/${twilio.verifyServiceSid}`;

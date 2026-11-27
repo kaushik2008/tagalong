@@ -26,7 +26,9 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Not found", { status: 404 });
 
   const twilio = twilioConfig();
-  if (!twilio) return new Response("Twilio is not set up", { status: 503 });
+  // 501, not 503: when a function answered 503, Supabase held the request
+    // for minutes and then returned an empty reply instead of this message.
+  if (!twilio) return new Response("Twilio is not set up", { status: 501 });
 
   const params = new URLSearchParams(await req.text());
   // The URL must be exactly the one Twilio was given, which isn't always

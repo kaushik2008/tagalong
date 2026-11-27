@@ -86,11 +86,13 @@ preference.
 
 Not there yet:
 
-- **Alerts:** posting calls the `notify-outing` function, which does nothing
-  until it is deployed and Twilio or Firebase secrets are set. Free-mode
-  texting from the host's phone is not built in the app.
-- **Phone confirmation** needs the `verify-phone` function deployed with
-  Twilio Verify.
+- **Alerts:** the four Edge Functions are deployed. Posting an outing shared
+  with friends or a group calls `notify-outing`, which records one
+  notification per person. With no Twilio or Firebase secrets set, nothing is
+  texted, called or pushed, and the app has no inbox to show them yet.
+  Free-mode texting from the host's phone is not built in the app.
+- **Phone confirmation** answers "isn't set up yet" until the Twilio Verify
+  secrets are set, so everyone stays on app notifications.
 - **Place search** still suggests from the built-in list in
   `lib/data/places.dart`; the `places-search` function isn't called yet.
 - **Device location:** distances are measured from Sproul Plaza

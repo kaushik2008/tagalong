@@ -88,14 +88,14 @@ CLI runs through `npx` with nothing to install.
 6. **Optional: demo data.** Paste `seed.sql` into the SQL editor so the feed
    isn't empty. The top of the file says what it adds and how to remove it.
 
-7. **Deploy the Edge Functions.**
+7. **Deploy the Edge Functions.** All four at once:
 
    ```
-   npx supabase functions deploy notify-outing
-   npx supabase functions deploy verify-phone
-   npx supabase functions deploy twilio-inbound
-   npx supabase functions deploy places-search
+   npx supabase functions deploy --use-api
    ```
+
+   `--use-api` bundles them on Supabase's side, so Docker isn't needed. Run
+   it again after changing a function.
 
 8. **Add secrets** for the services you have. Each one is optional; without
    it that feature falls back as shown.
@@ -211,6 +211,10 @@ and function call it makes was sent with only the public key. Each was
 recognised (right names, arguments and joins) and refused, since signed-out
 callers are allowed nothing.
 
-Not tested, because it needs more of your accounts: a real Google sign-in and
-everything after it in the running app, Realtime delivery, the deployed Edge
-Functions, and real Twilio, Firebase and Google Places calls.
+The Edge Functions are deployed and were called without a signed-in user:
+each one starts, the three app-facing ones refuse callers who aren't signed
+in, and the Twilio webhook answers "not set up" until its secrets exist.
+
+Sign-in, profile setup and posting have been used for real by the project
+owner. Not tested: Realtime delivery, the Edge Functions called by a
+signed-in student, and real Twilio, Firebase and Google Places calls.

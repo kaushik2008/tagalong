@@ -33,7 +33,9 @@ Deno.serve(async (req) => {
     }
 
     const apiKey = Deno.env.get("GOOGLE_PLACES_API_KEY");
-    if (!apiKey) return json({ error: "Place search isn't set up yet." }, 503);
+    // 501, not 503: when a function answered 503, Supabase held the request
+    // for minutes and then returned an empty reply instead of this message.
+    if (!apiKey) return json({ error: "Place search isn't set up yet." }, 501);
 
     const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
       method: "POST",
