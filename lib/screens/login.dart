@@ -20,7 +20,7 @@ class LoginScreen extends StatelessWidget {
     final error = repo.signInError;
 
     return Scaffold(
-      backgroundColor: AppColors.page,
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -33,17 +33,32 @@ class LoginScreen extends StatelessWidget {
                   height: 76,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: AppColors.navy,
+                    color: AppColors.secondary,
                     borderRadius: BorderRadius.circular(22),
                   ),
                   child: Text(
                     'TA',
-                    style: AppText.display
-                        .copyWith(fontSize: 30, color: AppColors.gold),
+                    style: AppText.display.copyWith(
+                      fontSize: 30,
+                      letterSpacing: -0.3,
+                      color: AppColors.primary,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 20),
-                Text('TagAlong', style: AppText.display),
+                // "Tag" in bold, "Along" in the italic flourish.
+                Text.rich(
+                  TextSpan(
+                    style: AppText.display,
+                    children: [
+                      const TextSpan(text: 'Tag'),
+                      TextSpan(
+                        text: 'Along',
+                        style: Flourish.italic(AppText.display),
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 20),
                 Text(
                   'Find people to tag along with: Target runs, dinners, '
@@ -61,7 +76,7 @@ class LoginScreen extends StatelessWidget {
                         height: 24,
                         child: CircularProgressIndicator(
                           strokeWidth: 3,
-                          color: AppColors.navy,
+                          color: AppColors.secondary,
                         ),
                       ),
                     ),
@@ -79,7 +94,7 @@ class LoginScreen extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: error == null
                       ? AppText.caption
-                      : AppText.caption.copyWith(color: AppColors.danger),
+                      : AppText.caption.copyWith(color: AppColors.error),
                 ),
               ],
             ),
@@ -162,7 +177,7 @@ class _DemoSignInSheetState extends State<_DemoSignInSheet> {
             const SizedBox(height: 6),
             Text(
               _error!,
-              style: AppText.caption.copyWith(color: AppColors.danger),
+              style: AppText.caption.copyWith(color: AppColors.error),
             ),
           ],
           const SizedBox(height: 16),

@@ -84,8 +84,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             if (mutual > 0) ...[
               const SizedBox(height: 6),
               Text(
-                plural(mutual, 'mutual friend'),
-                style: AppText.label.copyWith(color: AppColors.navy),
+                AppText.caps(plural(mutual, 'mutual friend')),
+                style: AppText.label.copyWith(color: AppColors.secondary),
               ),
             ],
           ],
@@ -100,7 +100,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               for (final g in repo.myGroups)
                 GestureDetector(
                   onTap: () => context.go('/groups/${g.id}'),
-                  child: CategoryTag(g.name),
+                  child: LabelTag(g.name),
                 ),
             ],
           ),
@@ -209,15 +209,10 @@ class _Stat extends StatelessWidget {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
-        ),
+        decoration: stampDecoration(radius: 14, shadow: AppShadows.sm),
         child: Column(
           children: [
-            Text('$value',
-                style: AppText.h1.copyWith(fontSize: 20, color: AppColors.navy)),
+            Text('$value', style: AppText.numeral),
             const SizedBox(height: 2),
             Text(label, style: AppText.meta.copyWith(fontSize: 12)),
           ],

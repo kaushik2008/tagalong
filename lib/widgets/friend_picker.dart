@@ -83,10 +83,10 @@ class _FriendPickerState extends State<_FriendPicker> {
                     itemBuilder: (context, i) {
                       final p = friends[i];
                       final on = _picked.contains(p.id);
-                      return InkWell(
+                      return GestureDetector(
+                        behavior: HitTestBehavior.opaque,
                         onTap: () => setState(
                             () => on ? _picked.remove(p.id) : _picked.add(p.id)),
-                        borderRadius: BorderRadius.circular(12),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           child: Row(
@@ -94,7 +94,7 @@ class _FriendPickerState extends State<_FriendPicker> {
                               Avatar(p.initials, size: 40),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: Text(p.name, style: AppText.section),
+                                child: Text(p.name, style: AppText.rowTitle),
                               ),
                               CheckBox(checked: on),
                             ],
@@ -127,11 +127,13 @@ class CheckBox extends StatelessWidget {
       height: 22,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: checked ? AppColors.navy : AppColors.surface,
+        color: checked ? AppColors.secondary : AppColors.surface,
         borderRadius: BorderRadius.circular(6),
-        border: checked ? null : Border.all(color: AppColors.border),
+        border: appBorder,
       ),
-      child: checked ? const AppIcon(AppIcons.check) : null,
+      child: checked
+          ? const AppIcon(AppIcons.check, color: AppColors.onSecondary)
+          : null,
     );
   }
 }

@@ -1,39 +1,82 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/category.dart';
 import '../theme.dart';
+import 'app_icon.dart';
+import 'stamp.dart';
 
 /// Figma Chip/Default and Chip/Selected.
+///
+/// A plain chip (time filters, "who sees it") turns navy when selected.
+/// Give it a [category] and it becomes a category chip: a dot in that
+/// category's colour, and when selected the whole chip takes the colour and
+/// the dot becomes a check, so the choice never relies on colour alone.
 class PickChip extends StatelessWidget {
   const PickChip({
     super.key,
     required this.label,
     required this.selected,
     required this.onTap,
+    this.category,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final Category? category;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected ? AppColors.gold : AppColors.surface,
-      shape: StadiumBorder(
-        side: BorderSide(color: selected ? AppColors.gold : AppColors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Text(
-            label,
-            style: AppText.chip.copyWith(
-              color: selected ? AppColors.navy : AppColors.textPrimary,
-            ),
+    final cat = category;
+    final fill = !selected
+        ? AppColors.surface
+        : (cat?.color ?? AppColors.secondary);
+    final ink = !selected
+        ? AppColors.onSurface
+        : (cat?.onColor ?? AppColors.onSecondary);
+
+    return Stamp(
+      onTap: onTap,
+      color: fill,
+      radius: 999,
+      depth: 2,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (cat != null) ...[
+            if (selected)
+              Icon(AppIcons.check.icon, size: 12, color: ink)
+            else
+              CategoryDot(cat),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            AppText.caps(label),
+            semanticsLabel: label,
+            style: AppText.chip.copyWith(color: ink),
           ),
-        ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The 8 px dot that says which category something is.
+class CategoryDot extends StatelessWidget {
+  const CategoryDot(this.category, {super.key});
+
+  final Category category;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 8,
+      height: 8,
+      decoration: BoxDecoration(
+        color: category.color,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.border, width: 1),
       ),
     );
   }
@@ -51,7 +94,8 @@ class ChipScroller extends StatelessWidget {
   Widget build(BuildContext context) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: EdgeInsets.symmetric(horizontal: inset),
+      // Room below for the chips' shadows, which a scroll view would cut off.
+      padding: EdgeInsets.fromLTRB(inset, 0, inset, 4),
       child: Row(
         children: [
           for (var i = 0; i < children.length; i++) ...[
@@ -64,21 +108,53 @@ class ChipScroller extends StatelessWidget {
   }
 }
 
-/// Figma Category Tag.
-class CategoryTag extends StatelessWidget {
-  const CategoryTag(this.label, {super.key});
+/// A small white pill holding a word (a group's name on a profile).
+class LabelTag extends StatelessWidget {
+  const LabelTag(this.text, {super.key});
 
-  final String label;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: const ShapeDecoration(
-        color: AppColors.goldTint,
-        shape: StadiumBorder(),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: appBorder,
       ),
-      child: Text(label, style: AppText.tag),
+      child: Text(AppText.caps(text), semanticsLabel: text, style: AppText.tag),
+    );
+  }
+}
+
+/// Figma Category Tag: a white pill with the category's dot. No shadow.
+class CategoryTag extends StatelessWidget {
+  const CategoryTag(this.category, {super.key});
+
+  final Category category;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: appBorder,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CategoryDot(category),
+          const SizedBox(width: 6),
+          Text(
+            AppText.caps(category.label),
+            semanticsLabel: category.label,
+            style: AppText.tag,
+          ),
+        ],
+      ),
     );
   }
 }

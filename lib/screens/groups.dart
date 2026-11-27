@@ -72,33 +72,27 @@ class _GroupsScreenState extends State<GroupsScreen> {
 
     return AppPage(
       children: [
-        Text('Groups', style: AppText.h1),
+        const PageTitle('Groups'),
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
-          ),
+          decoration: stampDecoration(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Have an invite code?', style: AppText.smallStrong),
+              Text(AppText.caps('Have an invite code?'), style: AppText.tag),
               const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(
-                        color: AppColors.page,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.border),
-                      ),
+                      // A plain input: white, like every other field.
+                      decoration: stampDecoration(
+                          radius: 10, shadow: AppShadows.sm),
                       child: TextField(
                         controller: _code,
-                        style: AppText.body,
-                        cursorColor: AppColors.navy,
+                        style: AppText.bodyMedium,
+                        cursorColor: AppColors.secondary,
                         textCapitalization: TextCapitalization.characters,
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(
@@ -113,7 +107,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
                               const EdgeInsets.symmetric(vertical: 12),
                           hintText: 'Enter 6-character code',
                           hintStyle: AppText.body
-                              .copyWith(color: AppColors.textMuted),
+                              .copyWith(color: AppColors.onSurfaceVariant),
                         ),
                       ),
                     ),

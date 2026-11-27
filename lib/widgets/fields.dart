@@ -2,14 +2,14 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
+import 'stamp.dart';
 
-BoxDecoration inputDecoration() => BoxDecoration(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: AppColors.border),
-    );
+/// The white, bordered box of an input, with the small hard shadow.
+BoxDecoration inputDecoration() =>
+    stampDecoration(radius: 12, shadow: AppShadows.sm);
 
-/// Label + child, the layout of the Figma Form Field.
+/// Label + child, the layout of the Figma Form Field. The label is shown as
+/// a small uppercase stamp; write it in normal case.
 class Labeled extends StatelessWidget {
   const Labeled(this.label, {super.key, required this.child, this.gap = 6});
 
@@ -22,7 +22,7 @@ class Labeled extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: AppText.label),
+        Text(AppText.caps(label), semanticsLabel: label, style: AppText.label),
         SizedBox(height: gap),
         child,
       ],
@@ -80,14 +80,15 @@ class AppTextField extends StatelessWidget {
               ],
               onChanged: onChanged,
               onSubmitted: onSubmitted,
-              style: AppText.body,
-              cursorColor: AppColors.navy,
+              style: AppText.bodyMedium,
+              cursorColor: AppColors.secondary,
               decoration: InputDecoration(
                 isCollapsed: true,
                 border: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 hintText: hint,
-                hintStyle: AppText.body.copyWith(color: AppColors.textMuted),
+                hintStyle:
+                    AppText.body.copyWith(color: AppColors.onSurfaceVariant),
               ),
             ),
           ),
@@ -116,19 +117,17 @@ class TapField extends StatelessWidget {
   Widget build(BuildContext context) {
     return Labeled(
       label,
-      child: InkWell(
+      child: Stamp(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: double.infinity,
-          decoration: inputDecoration(),
-          padding: const EdgeInsets.all(14),
-          child: Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppText.body,
-          ),
+        radius: 12,
+        depth: 2,
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        child: Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppText.bodyMedium,
         ),
       ),
     );

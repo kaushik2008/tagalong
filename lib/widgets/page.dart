@@ -14,8 +14,9 @@ void goBack(BuildContext context) {
   }
 }
 
-/// The scrolling body every screen shares: 20 px side margins, 8 px on top,
-/// 24 px at the bottom and a fixed [gap] between sections.
+/// The scrolling body every screen shares: the cream background, 20 px side
+/// margins, 8 px on top, 28 px at the bottom and a fixed [gap] between
+/// sections.
 class AppPage extends StatelessWidget {
   const AppPage({
     super.key,
@@ -33,12 +34,13 @@ class AppPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.page,
+      backgroundColor: AppColors.background,
       bottomNavigationBar: bottomBar,
       body: SafeArea(
         bottom: false,
         child: ListView.separated(
-          padding: const EdgeInsets.only(top: 8, bottom: 24),
+          // The bottom leaves room for the last card's shadow.
+          padding: const EdgeInsets.only(top: 8, bottom: 28),
           itemCount: children.length,
           separatorBuilder: (_, _) => SizedBox(height: gap),
           itemBuilder: (_, i) {
@@ -64,7 +66,7 @@ class FullBleed extends StatelessWidget {
   Widget build(BuildContext context) => child;
 }
 
-/// Back chevron, title and an optional action on the right.
+/// Back arrow, title and an optional action on the right.
 class TopBar extends StatelessWidget {
   const TopBar({super.key, required this.title, this.action, this.showBack = true});
 
@@ -76,14 +78,20 @@ class TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        if (showBack) ...[
-          InkWell(
-            onTap: () => goBack(context),
-            borderRadius: BorderRadius.circular(12),
-            child: const AppIcon(AppIcons.chevronLeft),
+        if (showBack)
+          Semantics(
+            button: true,
+            label: 'Back',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => goBack(context),
+              // A comfortable target around a small arrow.
+              child: const Padding(
+                padding: EdgeInsets.fromLTRB(0, 6, 10, 6),
+                child: AppIcon(AppIcons.chevronLeft),
+              ),
+            ),
           ),
-          const SizedBox(width: 8),
-        ],
         Expanded(
           child: Text(
             title,
@@ -96,6 +104,16 @@ class TopBar extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A screen's big title on a root page ("Friends", "Groups"), with the last
+/// word in italics when there is more than one.
+class PageTitle extends StatelessWidget {
+  const PageTitle(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Flourish(text, style: AppText.h1);
 }
 
 /// Grey line shown where a list would be when it has nothing in it.

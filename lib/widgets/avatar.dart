@@ -2,15 +2,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 
-/// Figma Avatar: initials on a tinted tile with a surface-colored ring.
+/// Figma Avatar: initials on a pale tile with a navy outline.
+///
+/// Avatars are rounded squares. The only round one is the big avatar at the
+/// top of a profile, which passes [radius] as half its size.
 class Avatar extends StatelessWidget {
-  const Avatar(this.initials, {super.key, this.size = 32, this.radius = 16});
+  const Avatar(this.initials, {super.key, this.size = 32, this.radius});
 
   final String initials;
   final double size;
 
-  /// 16 in lists and stacks, half the size for the round profile avatar.
-  final double radius;
+  /// Corner rounding. By default 8 for small avatars and 12 for larger ones.
+  final double? radius;
 
   @override
   Widget build(BuildContext context) {
@@ -19,13 +22,17 @@ class Avatar extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: AppColors.navyTint,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: AppColors.surface, width: 2),
+        color: AppColors.avatarFill,
+        borderRadius: BorderRadius.circular(radius ?? (size >= 48 ? 12 : 8)),
+        border: appBorder,
       ),
       child: Text(
         initials,
-        style: AppText.tag.copyWith(fontSize: size >= 80 ? 28 : 12),
+        style: AppText.smallStrong.copyWith(
+          fontSize: size >= 80 ? 28 : 12,
+          fontWeight: FontWeight.w700,
+          color: AppColors.secondary,
+        ),
       ),
     );
   }

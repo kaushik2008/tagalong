@@ -90,15 +90,11 @@ class GroupPageScreen extends StatelessWidget {
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
-          ),
+          decoration: stampDecoration(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Invite code', style: AppText.label),
+              Text(AppText.caps('Invite code'), style: AppText.label),
               const SizedBox(height: 10),
               SelectableText(g.inviteCode, style: AppText.code),
               const SizedBox(height: 10),
@@ -121,9 +117,9 @@ class GroupPageScreen extends StatelessWidget {
           const EmptyNote('Nothing yet. Post an outing and pick this group '
               'under "Who sees it".'),
         for (final o in outings) OutingCardView(o),
-        InkWell(
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () => _showMembers(context, g),
-          borderRadius: BorderRadius.circular(12),
           child: Row(
             children: [
               AvatarStack(

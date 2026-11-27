@@ -7,6 +7,7 @@ import '../widgets/list_row.dart';
 import '../widgets/notify_preference.dart';
 import '../widgets/page.dart';
 import '../widgets/sheets.dart';
+import '../widgets/stamp.dart';
 import 'onboarding.dart';
 
 /// Notification preference, phone number and profile details  ·  /settings
@@ -72,7 +73,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       children: [
         const TopBar(title: 'Settings'),
         const NotifyPreference(),
-        const Divider(height: 1, color: AppColors.border),
+        const DashedDivider(color: AppColors.onSurfaceVariant),
         ProfileFields(
           name: _name,
           major: _major,

@@ -26,52 +26,46 @@ class RequestCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = person;
-    return Material(
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Column(
-          children: [
-            InkWell(
-              onTap: () => context.push('/people/${p.id}'),
-              child: Row(
-                children: [
-                  Avatar(p.initials, size: 40),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(p.name, style: AppText.section),
-                        const SizedBox(height: 2),
-                        Text(subtitle, style: AppText.caption),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
+    return Container(
+      decoration: stampDecoration(radius: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Column(
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => context.push('/people/${p.id}'),
+            child: Row(
               children: [
+                Avatar(p.initials, size: 40),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: AppButton.smallPrimary('Accept',
-                      expand: true, onPressed: onAccept),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: AppButton.smallSecondary('Decline',
-                      expand: true, onPressed: onDecline),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(p.name, style: AppText.section),
+                      const SizedBox(height: 2),
+                      Text(subtitle, style: AppText.caption),
+                    ],
+                  ),
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton.smallPrimary('Accept',
+                    expand: true, onPressed: onAccept),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: AppButton.smallSecondary('Decline',
+                    expand: true, onPressed: onDecline),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

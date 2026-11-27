@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 import 'avatar.dart';
+import 'stamp.dart';
 
 /// Figma List Row: avatar, title, subtitle and a trailing word.
 /// Used for groups, people and attendees.
@@ -19,6 +20,8 @@ class ListRow extends StatelessWidget {
   final String initials;
   final String title;
   final String subtitle;
+
+  /// Shown as an uppercase label ("VIEW", "REQUESTED").
   final String? trailing;
   final VoidCallback? onTap;
 
@@ -30,58 +33,52 @@ class ListRow extends StatelessWidget {
     Widget? trailingText = trailing == null
         ? null
         : Text(
-            trailing!,
-            style: AppText.smallStrong.copyWith(color: AppColors.navy),
+            AppText.caps(trailing!),
+            semanticsLabel: trailing,
+            style: AppText.tag,
           );
     if (trailingText != null && onTrailingTap != null) {
-      trailingText = InkWell(
+      trailingText = GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTrailingTap,
-        borderRadius: BorderRadius.circular(6),
-        child: Padding(padding: const EdgeInsets.all(4), child: trailingText),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+          child: trailingText,
+        ),
       );
     }
-    return Material(
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Avatar(initials, size: 40),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.section,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.caption,
-                    ),
-                  ],
+    return Stamp(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          Avatar(initials, size: 40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.rowTitle,
                 ),
-              ),
-              if (trailingText != null) ...[
-                const SizedBox(width: 12),
-                trailingText,
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.caption,
+                ),
               ],
-            ],
+            ),
           ),
-        ),
+          if (trailingText != null) ...[
+            const SizedBox(width: 12),
+            trailingText,
+          ],
+        ],
       ),
     );
   }

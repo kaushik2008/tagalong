@@ -13,8 +13,11 @@ import 'package:tagalong_app/widgets/friend_picker.dart' show CheckBox;
 
 import 'fake_backend.dart';
 
+/// Buttons, chips, tabs and other small labels are shown in capitals.
+Finder label(String text) => find.text(text.toUpperCase());
+
 void main() {
-  // Tests run offline, so don't try to download the Inter font.
+  // Tests run offline, so don't try to download the fonts.
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   group('demo mode', () {
@@ -23,7 +26,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('TagAlong'), findsOneWidget);
-      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(label('Continue with Google'), findsOneWidget);
       expect(
           find.text('Only @berkeley.edu accounts can sign in.'), findsOneWidget);
     });
@@ -33,12 +36,12 @@ void main() {
       await tester.pumpWidget(TagAlongApp(repo: Repo()..signInAsDemoUser()));
       await tester.pumpAndSettle();
 
-      expect(find.text('Hi, Kaushik'), findsOneWidget);
+      expect(label('Hi, Kaushik'), findsOneWidget);
       expect(find.text('What\'s happening'), findsOneWidget);
-      expect(find.text('Explore'), findsOneWidget);
+      expect(label('Explore'), findsOneWidget);
 
       // Friends & Groups holds the boba run from the Figma file.
-      await tester.tap(find.text('Friends & Groups'));
+      await tester.tap(label('Friends & Groups'));
       await tester.pumpAndSettle();
       expect(find.text('Boba run on Telegraph'), findsOneWidget);
     });
@@ -55,17 +58,22 @@ void main() {
       expect(find.text('Notifications'), findsOneWidget);
       // The demo student was invited to several outings by friends and groups.
       expect(find.textContaining('invited you'), findsWidgets);
-      expect(find.text('New'), findsWidgets);
+      expect(label('New'), findsWidgets);
 
       await tester.tap(find.textContaining('invited you').first);
       await tester.pumpAndSettle();
       expect(find.text('Outing'), findsOneWidget);
-      expect(find.text('Join outing'), findsOneWidget);
+      expect(label('Join outing'), findsOneWidget);
     });
   });
 
   group('approve requests', () {
     testWidgets('the host sees who is asking and can accept', (tester) async {
+      // A tall phone, so the request cards aren't under the bottom bar.
+      tester.view.physicalSize = const Size(600, 1700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
       await tester.pumpWidget(TagAlongApp(repo: Repo()..signInAsDemoUser()));
       await tester.pumpAndSettle();
 
@@ -82,7 +90,7 @@ void main() {
           scrollable: find.byType(Scrollable).last);
       expect(find.text('Asking to join · 2'), findsOneWidget);
       await tester.tap(
-          find.descendant(of: card, matching: find.text('Accept')));
+          find.descendant(of: card, matching: label('Accept')));
       await tester.pumpAndSettle();
       expect(find.text('Zoe is going.'), findsOneWidget);
       expect(find.text('Asking to join · 1'), findsOneWidget);
@@ -109,14 +117,14 @@ void main() {
       expect(find.text('Alex approves each person before they join'),
           findsOneWidget);
 
-      await tester.tap(find.text('Ask to join'));
+      await tester.tap(label('Ask to join'));
       await tester.pumpAndSettle();
-      expect(find.text('Withdraw request'), findsOneWidget);
+      expect(label('Withdraw request'), findsOneWidget);
       expect(find.text('Waiting for Alex'), findsOneWidget);
 
-      await tester.tap(find.text('Withdraw request'));
+      await tester.tap(label('Withdraw request'));
       await tester.pumpAndSettle();
-      expect(find.text('Ask to join'), findsOneWidget);
+      expect(label('Ask to join'), findsOneWidget);
     });
   });
 
@@ -139,7 +147,7 @@ void main() {
               find.descendant(of: box, matching: find.byType(CheckBox)))
           .checked;
 
-      await tester.tap(find.text('Everyone'));
+      await tester.tap(label('Everyone'));
       await tester.pumpAndSettle();
       expect(ticked(), isTrue);
       expect(find.textContaining('Always on'), findsOneWidget);
@@ -149,7 +157,7 @@ void main() {
       expect(ticked(), isTrue);
 
       // Friends only: off until the host ticks it.
-      await tester.tap(find.text('Friends'));
+      await tester.tap(label('Friends'));
       await tester.pumpAndSettle();
       expect(ticked(), isFalse);
       expect(find.textContaining('Your choice'), findsOneWidget);
@@ -161,7 +169,7 @@ void main() {
       await tester.tap(box);
       await tester.pumpAndSettle();
       expect(ticked(), isFalse);
-      await tester.tap(find.text('Everyone'));
+      await tester.tap(label('Everyone'));
       await tester.pumpAndSettle();
       expect(ticked(), isTrue);
     });
@@ -193,7 +201,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('2 people asked to be texted'), findsOneWidget);
 
-      await tester.tap(find.text('Open Messages'));
+      await tester.tap(label('Open Messages'));
       await tester.pump();
       // Opening Messages asks the phone itself, outside the test's clock.
       await tester.runAsync(
@@ -205,7 +213,7 @@ void main() {
           findsOneWidget);
       expect(find.text('2 people asked to be texted'), findsOneWidget);
 
-      await tester.tap(find.text('Done'));
+      await tester.tap(label('Done'));
       await tester.pumpAndSettle();
       expect(find.text('2 people asked to be texted'), findsNothing);
 
@@ -223,18 +231,18 @@ void main() {
       await tester.pump();
 
       // Still checking for a saved session: a spinner, no button yet.
-      expect(find.text('Continue with Google'), findsNothing);
+      expect(label('Continue with Google'), findsNothing);
 
       fake.noSavedSession();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Continue with Google'));
+      await tester.tap(label('Continue with Google'));
       await tester.pump();
       expect(fake.calls, ['signInWithGoogle returnTo=null']);
 
       // Google sends the student back signed in.
       fake.userSignsIn();
       await tester.pumpAndSettle();
-      expect(find.text('Hi, Maya'), findsOneWidget);
+      expect(label('Hi, Maya'), findsOneWidget);
       expect(find.text('Target run on Shattuck'), findsOneWidget);
 
       // Open an outing she isn't in yet. It is open to everyone, so she asks.
@@ -248,14 +256,14 @@ void main() {
       expect(find.text('Hosted by Elena P.'), findsOneWidget);
       expect(find.text('Elena approves each person before they join'),
           findsOneWidget);
-      await tester.tap(find.text('Ask to join'));
+      await tester.tap(label('Ask to join'));
       await tester.pumpAndSettle();
       // The request is saved, then the host's phone is told.
       expect(fake.calls.sublist(fake.calls.length - 2), [
         startsWith('join_outing '),
         startsWith('notify-request '),
       ]);
-      expect(find.text('Withdraw request'), findsOneWidget);
+      expect(label('Withdraw request'), findsOneWidget);
 
       // Take the app down before the Repo, which owns a reload timer.
       await tester.pumpWidget(const SizedBox());
@@ -291,7 +299,7 @@ void main() {
       fake.signInIsRefused('Only @berkeley.edu accounts can sign in.');
       await tester.pumpAndSettle();
 
-      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(label('Continue with Google'), findsOneWidget);
       expect(
           find.text('Only @berkeley.edu accounts can sign in.'), findsOneWidget);
 

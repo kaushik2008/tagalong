@@ -38,7 +38,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
     return AppPage(
       gap: 14,
       children: [
-        Text('Friends', style: AppText.h1),
+        const PageTitle('Friends'),
         AppTextField(
           controller: _search,
           hint: 'Search Berkeley students',

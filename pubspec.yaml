@@ -16,8 +16,7 @@ dependencies:
   cupertino_icons: ^1.0.8
 
   go_router: ^18.1.4 # routes and web URLs
-  google_fonts: ^9.0.0 # Inter, the font in the Figma file
-  flutter_svg: ^2.5.1 # the icons exported from Figma
+  google_fonts: ^9.0.0 # Fraunces (headings) and Inter (everything else)
   intl: ^0.20.3 # dates and times
   flutter_map: ^8.3.2 # map view (OpenStreetMap tiles, no API key)
   latlong2: ^0.10.1
@@ -26,7 +25,6 @@ dependencies:
   firebase_messaging: ^17.1.0
   geolocator: ^14.1.2 # device or browser location, for "Nearest first"
   url_launcher: ^6.3.3 # opens Messages for free-mode texting
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -35,6 +33,16 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
-  # Icons exported from the Figma file.
-  assets:
-    - assets/icons/
+  # The app's icons: three weights of the Phosphor icon set (MIT licence,
+  # see assets/fonts/PHOSPHOR_LICENSE.txt). They are used through
+  # lib/widgets/app_icon.dart.
+  fonts:
+    - family: PhosphorRegular
+      fonts:
+        - asset: assets/fonts/Phosphor.ttf
+    - family: PhosphorFill
+      fonts:
+        - asset: assets/fonts/Phosphor-Fill.ttf
+    - family: PhosphorBold
+      fonts:
+        - asset: assets/fonts/Phosphor-Bold.ttf

@@ -18,6 +18,7 @@ import '../widgets/page.dart';
 import '../widgets/pick_chip.dart';
 import '../widgets/request_card.dart';
 import '../widgets/sheets.dart';
+import '../widgets/stamp.dart';
 
 /// Where a person's row leads: your own profile tab, or theirs.
 String profilePath(Repo repo, String personId) =>
@@ -158,10 +159,10 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
       bottomBar: Container(
         decoration: const BoxDecoration(
           color: AppColors.surface,
-          border: Border(top: BorderSide(color: AppColors.border)),
+          border: Border(top: appBorderSide),
         ),
         padding: EdgeInsets.fromLTRB(
-            20, 14, 20, 28 + MediaQuery.paddingOf(context).bottom * 0.5),
+            20, 14, 24, 28 + MediaQuery.paddingOf(context).bottom * 0.5),
         child: Row(
           children: [
             Column(
@@ -169,7 +170,7 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(spots,
-                    style: AppText.section.copyWith(color: AppColors.navy)),
+                    style: AppText.section.copyWith(color: AppColors.secondary)),
                 const SizedBox(height: 2),
                 if (isHost)
                   Text('You\'re hosting', style: AppText.caption)
@@ -197,33 +198,35 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            CategoryTag(o.category.label),
+            CategoryTag(o.category),
             const SizedBox(height: 8),
-            Text(o.what, style: AppText.h1),
+            Flourish(o.what, style: AppText.h1),
           ],
         ),
-        Column(
-          children: [
-            _Detail(AppIcons.clock, whenLabel(o.startsAt, repo.now)),
-            _Detail(AppIcons.pin18, o.place),
-            if (cost != null) _Detail(AppIcons.dollar, cost),
-            if (o.isRepeating)
-              _Detail(AppIcons.repeat, 'Repeats ${repeatList(o.repeatDays)}',
-                  iconColor: AppColors.iconMuted),
-            if (o.requiresApproval)
+        Container(
+          decoration: stampDecoration(),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Column(
+            children: [
+              _Detail(AppIcons.clock, whenLabel(o.startsAt, repo.now)),
+              _Detail(AppIcons.pin18, o.place),
+              if (cost != null) _Detail(AppIcons.dollar, cost),
+              if (o.isRepeating)
+                _Detail(
+                    AppIcons.repeat, 'Repeats ${repeatList(o.repeatDays)}'),
+              if (o.requiresApproval)
+                _Detail(
+                    AppIcons.approve,
+                    isHost
+                        ? 'You approve each person before they join'
+                        : '${host.firstName} approves each person before they join'),
               _Detail(
-                  AppIcons.check,
-                  isHost
-                      ? 'You approve each person before they join'
-                      : '${host.firstName} approves each person before they join',
-                  // The check mark is drawn white, for ticked boxes.
-                  iconColor: AppColors.iconMuted),
-            _Detail(
-              AppIcons.users18,
-              'Visible to ${repo.visibilityLabel(o)}',
-              last: true,
-            ),
-          ],
+                AppIcons.users18,
+                'Visible to ${repo.visibilityLabel(o)}',
+                last: true,
+              ),
+            ],
+          ),
         ),
         ListRow(
           initials: host.initials,
@@ -282,9 +285,8 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
                   () => repo.respondJoinRequest(o.id, id, accept: false)),
             ),
         ],
-        InkWell(
+        HighlightCard(
           onTap: showAttendees,
-          borderRadius: BorderRadius.circular(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -292,14 +294,17 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
                 o.hardLimit
                     ? 'Who\'s going · ${o.goingCount} of ${o.expectedSize}'
                     : 'Who\'s going · ${o.goingCount}',
-                style: AppText.section,
+                style: AppText.section.copyWith(color: AppColors.onSecondary),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
+              // How full it is, against the size the host expects.
+              ProgressBar(o.goingCount / o.expectedSize),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   AvatarStack(
                     [
-                      for (final id in o.memberIds.take(6))
+                      for (final id in o.memberIds.take(5))
                         repo.person(id).initials,
                     ],
                     size: 40,
@@ -311,7 +316,8 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
                       friendsGoing > 0
                           ? '${plural(friendsGoing, 'friend')} going'
                           : 'See everyone',
-                      style: AppText.small,
+                      style: AppText.small
+                          .copyWith(color: AppColors.onSecondaryMuted),
                     ),
                   ),
                 ],
@@ -340,11 +346,7 @@ class _SendTextsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-      ),
+      decoration: stampDecoration(radius: 14),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -384,23 +386,24 @@ class _SendTextsCard extends StatelessWidget {
 
 /// One icon + text line (time, place, cost, who can see it).
 class _Detail extends StatelessWidget {
-  const _Detail(this.icon, this.text, {this.iconColor, this.last = false});
+  const _Detail(this.icon, this.text, {this.last = false});
 
   final AppIconData icon;
   final String text;
-  final Color? iconColor;
   final bool last;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: last ? 0 : 10),
+      padding: EdgeInsets.only(bottom: last ? 0 : 12),
       child: Row(
         children: [
           SizedBox(
             width: 18,
             height: 18,
-            child: Center(child: AppIcon(icon, color: iconColor)),
+            child: Center(
+              child: AppIcon(icon, color: AppColors.onSurfaceVariant),
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(child: Text(text, style: AppText.body)),

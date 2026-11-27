@@ -11,6 +11,7 @@ import '../widgets/app_icon.dart';
 import '../widgets/outing_card.dart';
 import '../widgets/outing_map.dart';
 import '../widgets/pick_chip.dart';
+import '../widgets/stamp.dart';
 import 'feed.dart';
 
 /// 10 Map  ·  /map
@@ -91,30 +92,20 @@ class _MapScreenState extends State<MapScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Material(
-                        color: AppColors.surface,
-                        shape: const StadiumBorder(
-                          side: BorderSide(color: AppColors.border),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => context.go('/'),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const AppIcon(AppIcons.list),
-                                const SizedBox(width: 6),
-                                Text(
-                                  'List',
-                                  style: AppText.smallStrong
-                                      .copyWith(color: AppColors.navy),
-                                ),
-                              ],
-                            ),
-                          ),
+                      Stamp(
+                        onTap: () => context.go('/'),
+                        radius: 999,
+                        depth: 2,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const AppIcon(AppIcons.list),
+                            const SizedBox(width: 6),
+                            Text(AppText.caps('List'),
+                                semanticsLabel: 'List', style: AppText.tag),
+                          ],
                         ),
                       ),
                       const OsmCredit(),
@@ -132,11 +123,7 @@ class _MapScreenState extends State<MapScreen> {
                 ? OutingCardView(selected, elevated: true)
                 : Container(
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
-                    ),
+                    decoration: stampDecoration(),
                     child: Text(
                       'No outings match those filters.',
                       style: AppText.small,

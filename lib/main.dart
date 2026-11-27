@@ -90,7 +90,7 @@ class _TagAlongAppState extends State<TagAlongApp> {
           // Phone width first. On laptops the same screens sit in a centered
           // column up to 600 px wide.
           builder: (context, child) => ColoredBox(
-            color: AppColors.page,
+            color: AppColors.background,
             child: Center(
               child: ConstrainedBox(
                 constraints:

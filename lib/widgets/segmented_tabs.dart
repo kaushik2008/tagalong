@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../theme.dart';
 
 /// The two-way switch from the feed (Explore / Friends & Groups) and the
-/// profile (Hosted / Joined).
+/// profile (Hosted / Joined): a white track with a navy pill on the active
+/// side.
 class SegmentedTabs extends StatelessWidget {
   const SegmentedTabs({
     super.key,
@@ -22,34 +23,34 @@ class SegmentedTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
+      decoration: stampDecoration(radius: 12, shadow: AppShadows.sm),
       child: Row(
         children: [
           for (var i = 0; i < labels.length; i++) ...[
             if (i > 0) const SizedBox(width: 4),
             Expanded(
-              child: Material(
-                color: i == selected ? AppColors.navy : Colors.transparent,
-                borderRadius: BorderRadius.circular(9),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => onChanged(i),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: verticalPadding),
-                    child: Text(
-                      labels[i],
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.smallStrong.copyWith(
-                        color: i == selected
-                            ? AppColors.onBrand
-                            : AppColors.textMuted,
-                      ),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  padding: EdgeInsets.symmetric(vertical: verticalPadding),
+                  decoration: BoxDecoration(
+                    color: i == selected
+                        ? AppColors.secondary
+                        : AppColors.surface,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Text(
+                    AppText.caps(labels[i]),
+                    semanticsLabel: labels[i],
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.chip.copyWith(
+                      color: i == selected
+                          ? AppColors.onSecondary
+                          : AppColors.onSurfaceVariant,
                     ),
                   ),
                 ),

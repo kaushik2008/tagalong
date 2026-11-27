@@ -126,7 +126,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Set up your profile', style: AppText.h1),
+            Flourish('Set up your profile', style: AppText.h1),
             const SizedBox(height: 4),
             Text('This is what other students see.', style: AppText.small),
           ],

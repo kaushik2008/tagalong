@@ -43,7 +43,8 @@ joins a group the demo student isn't in yet.
 
 | To change… | Edit |
 | --- | --- |
-| A color or text style (matches the Figma variables) | `lib/theme.dart` |
+| A colour, text style, border or shadow | `lib/theme.dart` (the rules behind them are in `DESIGN.md`) |
+| The pressed-in "stamp" effect, the navy highlight card | `lib/widgets/stamp.dart` |
 | A screen | `lib/screens/` — one file per Figma frame |
 | A reusable piece (outing card, chip, button, avatar, list row, bottom nav) | `lib/widgets/` |
 | The post/edit form fields | `lib/widgets/outing_form.dart` |
@@ -60,7 +61,7 @@ joins a group the demo student isn't in yet.
 | A rule (who can see an outing, hard limits, invite codes) | `supabase/migrations/` (and `repo.dart` for demo mode) |
 | The demo people, groups and outings | `lib/data/seed.dart` (demo mode), `supabase/seed.sql` (database) |
 | Places the "Where" field suggests | `lib/data/places.dart` |
-| An icon | `assets/icons/` (SVGs exported from Figma) and `lib/widgets/app_icon.dart` |
+| An icon | `lib/widgets/app_icon.dart` (the Phosphor icon set) |
 | Categories, notification channels, feed filters | `lib/models/category.dart` |
 
 ## How the app and the server fit together

@@ -13,6 +13,7 @@ import 'fields.dart';
 import 'friend_picker.dart';
 import 'pick_chip.dart';
 import 'sheets.dart';
+import 'stamp.dart';
 
 /// The fields shared by "New outing" and "Edit outing".
 /// Calls [onSubmit] with a filled-in [OutingDraft] when the button is tapped.
@@ -229,6 +230,7 @@ class _OutingFormState extends State<OutingForm> {
               for (final c in Category.values)
                 PickChip(
                   label: c.label,
+                  category: c,
                   selected: _d.category == c,
                   onTap: () => setState(() => _d.category = c),
                 ),
@@ -328,7 +330,7 @@ class _OutingFormState extends State<OutingForm> {
                   const SizedBox(width: 8),
                   Text('Hard limit',
                       style: AppText.small
-                          .copyWith(color: AppColors.textPrimary)),
+                          .copyWith(color: AppColors.onSurface)),
                 ],
               ),
             ),
@@ -428,7 +430,7 @@ class _OutingFormState extends State<OutingForm> {
                     Flexible(
                       child: Text('Approve each person before they join',
                           style: AppText.small
-                              .copyWith(color: AppColors.textPrimary)),
+                              .copyWith(color: AppColors.onSurface)),
                     ),
                   ],
                 ),
@@ -473,14 +475,16 @@ class _Stepper extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget button(String sign, int next) {
       final enabled = next >= 2 && next <= 20;
-      return InkWell(
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: enabled ? () => onChanged(next) : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Text(
             sign,
-            style: AppText.topBar.copyWith(
-              color: enabled ? AppColors.navy : AppColors.border,
+            style: AppText.smallStrong.copyWith(
+              fontSize: 18,
+              color: enabled ? AppColors.secondary : AppColors.divider,
             ),
           ),
         ),
@@ -489,7 +493,6 @@ class _Stepper extends StatelessWidget {
 
     return Container(
       decoration: inputDecoration(),
-      clipBehavior: Clip.antiAlias,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -499,7 +502,7 @@ class _Stepper extends StatelessWidget {
             child: Text(
               '$value',
               textAlign: TextAlign.center,
-              style: AppText.cardTitle,
+              style: AppText.smallStrong.copyWith(fontSize: 17),
             ),
           ),
           button('+', value + 1),
@@ -522,25 +525,19 @@ class _DayDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected ? AppColors.navy : AppColors.surface,
-      shape: CircleBorder(
-        side: BorderSide(color: selected ? AppColors.navy : AppColors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Center(
-            child: Text(
-              letter,
-              style: AppText.smallStrong.copyWith(
-                color: selected ? AppColors.onBrand : AppColors.textMuted,
-              ),
-            ),
-          ),
+    // A round stamp: navy when the day is picked.
+    return Stamp(
+      onTap: onTap,
+      color: selected ? AppColors.secondary : AppColors.surface,
+      radius: 20,
+      depth: 2,
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      child: Text(
+        letter,
+        style: AppText.smallStrong.copyWith(
+          color: selected ? AppColors.onSecondary : AppColors.onSurfaceVariant,
         ),
       ),
     );

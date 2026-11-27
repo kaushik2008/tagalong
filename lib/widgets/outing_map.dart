@@ -20,18 +20,18 @@ class OsmCredit extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: AppColors.surface.withValues(alpha: 0.85),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         '© OpenStreetMap contributors',
-        style: AppText.nav.copyWith(fontSize: 10),
+        style: AppText.caption.copyWith(fontSize: 10),
       ),
     );
   }
 }
 
-/// A map pin. Navy with a gold glyph; the selected one is larger and gold.
+/// A map pin: a small white square, or a larger gold one when selected.
 class MapPin extends StatelessWidget {
   const MapPin({super.key, this.selected = false, this.onTap});
 
@@ -40,21 +40,21 @@ class MapPin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = selected ? 48.0 : 36.0;
+    final size = selected ? 40.0 : 32.0;
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? AppColors.gold : AppColors.navy,
-          shape: BoxShape.circle,
-          border: Border.all(color: AppColors.surface, width: 3),
+      child: Center(
+        child: Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: stampDecoration(
+            color: selected ? AppColors.primary : AppColors.surface,
+            radius: selected ? 12 : 10,
+            shadow: AppShadows.sm,
+          ),
+          child: AppIcon(selected ? AppIcons.pin20 : AppIcons.pin18),
         ),
-        child: selected
-            ? const AppIcon(AppIcons.pin22)
-            : const AppIcon(AppIcons.pin18, color: AppColors.gold),
       ),
     );
   }
@@ -70,10 +70,12 @@ class MapPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final point = LatLng(lat, lng);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: SizedBox(
-        height: 130,
+    return Container(
+      height: 130,
+      decoration: stampDecoration(color: AppColors.mapLand),
+      child: ClipRRect(
+        // Inside the 2 px border.
+        borderRadius: BorderRadius.circular(14),
         child: Stack(
           children: [
             FlutterMap(
@@ -86,18 +88,7 @@ class MapPreview extends StatelessWidget {
               ),
               children: [osmTiles()],
             ),
-            Center(
-              child: Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: AppColors.navy,
-                  shape: BoxShape.circle,
-                ),
-                child: const AppIcon(AppIcons.pin20),
-              ),
-            ),
+            const Center(child: MapPin(selected: true)),
             const Positioned(right: 6, bottom: 6, child: OsmCredit()),
           ],
         ),

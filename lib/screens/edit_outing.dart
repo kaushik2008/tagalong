@@ -96,10 +96,7 @@ class _EditOutingScreenState extends State<EditOutingScreen> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.goldTint,
-              borderRadius: BorderRadius.circular(14),
-            ),
+            decoration: stampDecoration(radius: 14, shadow: AppShadows.sm),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -108,8 +105,8 @@ class _EditOutingScreenState extends State<EditOutingScreen> {
                     const AppIcon(AppIcons.repeat),
                     const SizedBox(width: 8),
                     Text(
-                      'Repeats ${repeatList(o.repeatDays)}',
-                      style: AppText.smallStrong.copyWith(color: AppColors.navy),
+                      AppText.caps('Repeats ${repeatList(o.repeatDays)}'),
+                      style: AppText.tag.copyWith(color: AppColors.secondary),
                     ),
                   ],
                 ),

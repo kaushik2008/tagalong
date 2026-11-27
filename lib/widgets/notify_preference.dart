@@ -136,9 +136,9 @@ class _NotifyPreferenceState extends State<NotifyPreference> {
                 ),
               ],
               const SizedBox(height: 12),
-              InkWell(
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: () => setState(() => _optIn = !_optIn),
-                borderRadius: BorderRadius.circular(6),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -151,7 +151,7 @@ class _NotifyPreferenceState extends State<NotifyPreference> {
                         'switch back to app notifications. If a host sends '
                         'from their own phone, they will see my number.',
                         style: AppText.caption
-                            .copyWith(color: AppColors.textPrimary),
+                            .copyWith(color: AppColors.onSurface),
                       ),
                     ),
                   ],

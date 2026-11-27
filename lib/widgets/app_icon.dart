@@ -1,58 +1,81 @@
 import 'package:flutter/widgets.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
-/// One icon exported from the Figma file, at the size it is used in the
-/// design. [left]/[top]/[width]/[height] place the artwork inside its
-/// [size] x [size] box exactly as Figma does.
+import '../theme.dart';
+
+/// One icon at the size it is used in the design.
 class AppIconData {
-  const AppIconData(
-    this.name,
-    this.size,
-    this.left,
-    this.top,
-    this.width,
-    this.height,
-  );
+  const AppIconData(this.icon, this.size);
 
-  final String name;
+  final IconData icon;
   final double size;
-  final double left;
-  final double top;
-  final double width;
-  final double height;
-
-  String get asset => 'assets/icons/$name.svg';
 }
 
-/// The icon set from the Figma file (assets/icons/*.svg, unmodified exports).
+/// The app's icons, from the Phosphor set (DESIGN.md): the regular weight
+/// when idle, the filled one for the active tab, bold for a few small marks.
+///
+/// The icons are fonts in assets/fonts. (The phosphor_flutter package named
+/// in DESIGN.md doesn't compile on this version of Flutter, so the same
+/// fonts are used directly.) To add an icon, look up its name at
+/// https://phosphoricons.com, find its code in the table at
+/// https://github.com/phosphor-icons/flutter (lib/src/phosphor_icons_regular.dart)
+/// and add a line below.
 abstract final class AppIcons {
-  static const pin14 = AppIconData('pin_14', 14, 1.33, 0.17, 11.3333, 13.6667);
-  static const pin18 = AppIconData('pin_18', 18, 2.00, 0.50, 14, 17);
-  static const pin20 = AppIconData('pin_20', 20, 2.33, 0.67, 15.3333, 18.6667);
-  static const pin22 = AppIconData('pin_22', 22, 2.67, 0.83, 16.6667, 20.3333);
-  static const map = AppIconData('map_20', 20, -0.17, 0.67, 20.3333, 18.6667);
-  static const home = AppIconData('home_22', 22, 1.75, 0.83, 18.5, 20.3333);
-  static const users22 = AppIconData('users_22', 22, -0.08, 1.75, 22.1667, 18.5);
-  static const users18 = AppIconData('users_18', 18, -0.25, 1.25, 18.5, 15.5);
-  static const plus = AppIconData('plus_24', 24, 4, 4, 16, 16);
-  static const userPlus =
-      AppIconData('userplus_22', 22, 0.83, 1.75, 20.3333, 18.5);
-  static const user = AppIconData('user_22', 22, 2.67, 1.75, 16.6667, 18.5);
-  static const chevronLeft = AppIconData('chevron_left_24', 24, 8, 5, 8, 14);
-  static const clock = AppIconData('clock_18', 18, 0.5, 0.5, 17, 17);
-  static const dollar = AppIconData('dollar_18', 18, 3.5, -0.25, 11, 18.5);
-  static const check = AppIconData('check_14', 14, 1.33, 2.5, 11.3333, 8.41667);
-  static const repeat = AppIconData('repeat_16', 16, 1, -0.33, 14, 16.6667);
-  static const search = AppIconData('search_18', 18, 1.25, 1.25, 15.5, 15.5);
-  static const list = AppIconData('list_16', 16, 1, 3, 14, 10);
+  static const _regular = 'PhosphorRegular';
+  static const _fill = 'PhosphorFill';
+  static const _bold = 'PhosphorBold';
 
-  /// Not in the Figma file (it has no notifications screen). Drawn to match
-  /// the others: the same line-icon family, 2 px strokes, navy.
-  static const bell = AppIconData('bell_20', 20, 0, 0, 20, 20);
+  // The same code is the same icon in every weight.
+  static const _pin = IconData(0xe316, fontFamily: _regular); // map-pin
+  static const _house = 0xe2c2;
+  static const _users = 0xe4d6;
+  static const _userPlus = 0xe4d0;
+  static const _user = 0xe4c2;
+
+  static const pin14 = AppIconData(_pin, 15);
+  static const pin18 = AppIconData(_pin, 18);
+  static const pin20 = AppIconData(_pin, 20);
+  static const pin22 = AppIconData(_pin, 22);
+  static const map =
+      AppIconData(IconData(0xe31a, fontFamily: _regular), 22); // map-trifold
+  static const bell = AppIconData(IconData(0xe0ce, fontFamily: _regular), 22);
+
+  // Bottom tabs: outlined when idle, filled when active.
+  static const home = AppIconData(IconData(_house, fontFamily: _regular), 22);
+  static const homeActive =
+      AppIconData(IconData(_house, fontFamily: _fill), 22);
+  static const users22 =
+      AppIconData(IconData(_users, fontFamily: _regular), 22);
+  static const usersActive =
+      AppIconData(IconData(_users, fontFamily: _fill), 22);
+  static const userPlus =
+      AppIconData(IconData(_userPlus, fontFamily: _regular), 22);
+  static const userPlusActive =
+      AppIconData(IconData(_userPlus, fontFamily: _fill), 22);
+  static const user = AppIconData(IconData(_user, fontFamily: _regular), 22);
+  static const userActive =
+      AppIconData(IconData(_user, fontFamily: _fill), 22);
+  static const plus = AppIconData(IconData(0xe3d4, fontFamily: _bold), 24);
+
+  static const chevronLeft = AppIconData(
+      IconData(0xe138, fontFamily: _bold, matchTextDirection: true),
+      20); // caret-left
+  static const users18 =
+      AppIconData(IconData(_users, fontFamily: _regular), 18);
+  static const clock = AppIconData(IconData(0xe19a, fontFamily: _regular), 18);
+  static const dollar =
+      AppIconData(IconData(0xe550, fontFamily: _regular), 18); // currency-dollar
+  static const check = AppIconData(IconData(0xe182, fontFamily: _bold), 14);
+  static const approve =
+      AppIconData(IconData(0xe606, fontFamily: _regular), 18); // seal-check
+  static const repeat = AppIconData(IconData(0xe3f6, fontFamily: _regular), 16);
+  static const search = AppIconData(
+      IconData(0xe30c, fontFamily: _regular), 18); // magnifying-glass
+  static const list =
+      AppIconData(IconData(0xe2f2, fontFamily: _regular), 16); // list-bullets
 }
 
-/// Draws an [AppIconData]. Leave [color] null to keep the color the icon has
-/// in Figma; pass one to recolor it (e.g. the active bottom-nav item).
+/// Draws an [AppIconData]. The colour matches the text beside it: navy on
+/// white (the default), white on navy, navy on gold, muted when idle.
 class AppIcon extends StatelessWidget {
   const AppIcon(this.icon, {super.key, this.color});
 
@@ -61,27 +84,10 @@ class AppIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: icon.size,
-      height: icon.size,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            left: icon.left,
-            top: icon.top,
-            width: icon.width,
-            height: icon.height,
-            child: SvgPicture.asset(
-              icon.asset,
-              fit: BoxFit.fill,
-              colorFilter: color == null
-                  ? null
-                  : ColorFilter.mode(color!, BlendMode.srcIn),
-            ),
-          ),
-        ],
-      ),
+    return Icon(
+      icon.icon,
+      size: icon.size,
+      color: color ?? AppColors.onSurface,
     );
   }
 }

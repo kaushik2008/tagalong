@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../data/feed_filters.dart';
 import '../data/repo_scope.dart';
 import '../models/category.dart';
+import '../models/outing.dart';
 import '../theme.dart';
+import '../util/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/buttons.dart';
 import '../widgets/outing_card.dart';
@@ -12,6 +14,7 @@ import '../widgets/page.dart';
 import '../widgets/pick_chip.dart';
 import '../widgets/segmented_tabs.dart';
 import '../widgets/sheets.dart';
+import '../widgets/stamp.dart';
 
 /// The time chips, shared with the map.
 List<Widget> timeChips(FeedFilters filters) => [
@@ -23,70 +26,17 @@ List<Widget> timeChips(FeedFilters filters) => [
         ),
     ];
 
-/// The category chips, shared with the map.
+/// The category chips, shared with the map. Each carries its category's
+/// colour: a dot when idle, the whole chip when selected.
 List<Widget> categoryChips(FeedFilters filters) => [
       for (final c in Category.values)
         PickChip(
           label: c.label,
+          category: c,
           selected: filters.categories.contains(c),
           onTap: () => filters.toggleCategory(c),
         ),
     ];
-
-/// The square buttons at the top right of the feed (notifications, map).
-class _HeaderButton extends StatelessWidget {
-  const _HeaderButton({
-    super.key,
-    required this.icon,
-    required this.onTap,
-    this.showDot = false,
-  });
-
-  final AppIconData icon;
-  final VoidCallback onTap;
-
-  /// A gold dot in the corner: something unread.
-  final bool showDot;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Material(
-          color: AppColors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: AppColors.border),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: Center(child: AppIcon(icon)),
-            ),
-          ),
-        ),
-        if (showDot)
-          Positioned(
-            top: -3,
-            right: -3,
-            child: Container(
-              width: 14,
-              height: 14,
-              decoration: BoxDecoration(
-                color: AppColors.gold,
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.page, width: 2),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
 
 /// 02 Feed  ·  /
 class FeedScreen extends StatelessWidget {
@@ -115,22 +65,28 @@ class FeedScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Hi, ${repo.me.firstName}', style: AppText.small),
+                  Text(
+                    AppText.caps('Hi, ${repo.me.firstName}'),
+                    semanticsLabel: 'Hi, ${repo.me.firstName}',
+                    style: AppText.label,
+                  ),
                   const SizedBox(height: 2),
-                  Text('What\'s happening', style: AppText.h1),
+                  Flourish('What\'s happening', style: AppText.h1, maxLines: 1),
                 ],
               ),
             ),
-            _HeaderButton(
+            IconStampButton(
               key: const ValueKey('notifications-bell'),
               icon: AppIcons.bell,
+              label: 'Notifications',
               showDot: repo.hasNews,
-              onTap: () => context.push('/notifications'),
+              onPressed: () => context.push('/notifications'),
             ),
-            const SizedBox(width: 8),
-            _HeaderButton(
+            const SizedBox(width: 10),
+            IconStampButton(
               icon: AppIcons.map,
-              onTap: () => context.go('/map'),
+              label: 'Map',
+              onPressed: () => context.go('/map'),
             ),
           ],
         ),
@@ -153,12 +109,14 @@ class FeedScreen extends StatelessWidget {
             ],
           ),
         ),
+        // The one loud card on the screen: whatever is first in the list.
+        if (outings.isNotEmpty) _NextUpCard(outings.first),
         Row(
           children: [
             Expanded(child: Text(heading, style: AppText.section)),
             TextAction(
               filters.sort == FeedSort.soonest ? 'Soonest first' : 'Nearest first',
-              style: AppText.meta.copyWith(color: AppColors.blue),
+              style: AppText.meta.copyWith(color: AppColors.accent),
               onPressed: () async {
                 filters.toggleSort();
                 if (filters.sort != FeedSort.nearest) return;
@@ -180,8 +138,100 @@ class FeedScreen extends StatelessWidget {
                     'the outing you\'re looking for.'
                 : 'No outings from your friends or groups match yet.',
           ),
-        for (final o in outings) OutingCardView(o),
+        for (final o in outings.skip(1)) OutingCardView(o),
       ],
+    );
+  }
+}
+
+/// The navy highlight card at the top of the feed: the first outing in the
+/// list, with how full it is and a button to join straight from here.
+class _NextUpCard extends StatelessWidget {
+  const _NextUpCard(this.outing);
+
+  final Outing outing;
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = RepoScope.of(context);
+    final o = outing;
+    final soon = o.startsAt.difference(repo.now) < const Duration(hours: 3);
+    final mine = o.hostId == repo.meId;
+    final going = o.memberIds.contains(repo.meId);
+    final asked = o.requestedIds.contains(repo.meId);
+    void open() => context.push('/outings/${o.id}');
+
+    // What the gold button says, and whether it acts or just opens the page.
+    final (label, canJoin) = switch (null) {
+      _ when mine => ('View', false),
+      _ when going => ('Going', false),
+      _ when asked => ('Asked', false),
+      _ when o.isFull => ('Full', false),
+      _ when o.requiresApproval => ('Ask', true),
+      _ => ('Join', true),
+    };
+
+    return HighlightCard(
+      onTap: open,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            AppText.caps(
+                '${soon ? 'Starting soon' : 'Next up'} · ${o.category.label}'),
+            style: AppText.label.copyWith(color: AppColors.onSecondaryMuted),
+          ),
+          const SizedBox(height: 4),
+          Flourish(
+            o.what,
+            maxLines: 2,
+            style: AppText.h1.copyWith(
+              color: AppColors.onSecondary,
+              letterSpacing: 0,
+              height: 1.2,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${whenLabel(o.startsAt, repo.now)} · ${o.placeName} · '
+            '${o.goingCount} of ${o.expectedSize} going',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.meta.copyWith(color: AppColors.onSecondaryMuted),
+          ),
+          const SizedBox(height: 10),
+          ProgressBar(o.goingCount / o.expectedSize),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  AppText.caps(spotsLabel(o)),
+                  style: AppText.tag.copyWith(color: AppColors.onSecondary),
+                ),
+              ),
+              AppButton.smallPrimary(
+                label,
+                onPressed: !canJoin
+                    ? open
+                    : () async {
+                        final asks = o.requiresApproval;
+                        final ok =
+                            await tryRule(context, () => repo.joinOuting(o.id));
+                        if (ok && context.mounted) {
+                          toast(
+                              context,
+                              asks
+                                  ? 'Request sent. '
+                                      '${repo.person(o.hostId).firstName} will answer.'
+                                  : 'You\'re going.');
+                        }
+                      },
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

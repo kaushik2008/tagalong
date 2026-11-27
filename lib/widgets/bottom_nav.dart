@@ -5,8 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 import 'app_icon.dart';
+import 'stamp.dart';
 
-/// Figma Bottom Nav. The item for the current page is recolored navy.
+/// Figma Bottom Nav. The current page's item is a navy square holding a
+/// white filled icon; the rest are muted outlines. Post is the gold square
+/// in the middle.
 class BottomNav extends StatelessWidget {
   const BottomNav({super.key, required this.location});
 
@@ -19,7 +22,15 @@ class BottomNav extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border)),
+        border: Border(top: appBorderSide),
+        // The one soft shadow in the app: a faint glow above the bar.
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x0D000000),
+            offset: Offset(0, -2),
+            blurRadius: 10,
+          ),
+        ],
       ),
       padding: EdgeInsets.fromLTRB(
         24,
@@ -32,37 +43,42 @@ class BottomNav extends StatelessWidget {
         children: [
           _NavItem(
             icon: AppIcons.home,
+            activeIcon: AppIcons.homeActive,
             label: 'Feed',
             active: onFeed,
             onTap: () => context.go('/'),
           ),
           _NavItem(
             icon: AppIcons.users22,
+            activeIcon: AppIcons.usersActive,
             label: 'Groups',
             active: location.startsWith('/groups'),
             onTap: () => context.go('/groups'),
           ),
-          Material(
-            color: AppColors.gold,
-            shape: const CircleBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
+          Padding(
+            // Sits a little higher than its neighbours.
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Stamp(
               onTap: () => context.push('/new'),
-              child: const SizedBox(
-                width: 48,
-                height: 48,
-                child: Center(child: AppIcon(AppIcons.plus)),
-              ),
+              semanticLabel: 'Post an outing',
+              color: AppColors.primary,
+              pressedColor: AppColors.primaryPressed,
+              width: 48,
+              height: 48,
+              alignment: Alignment.center,
+              child: const AppIcon(AppIcons.plus, color: AppColors.onPrimary),
             ),
           ),
           _NavItem(
             icon: AppIcons.userPlus,
+            activeIcon: AppIcons.userPlusActive,
             label: 'Friends',
             active: location.startsWith('/friends'),
             onTap: () => context.go('/friends'),
           ),
           _NavItem(
             icon: AppIcons.user,
+            activeIcon: AppIcons.userActive,
             label: 'Profile',
             active: location.startsWith('/me'),
             onTap: () => context.go('/me'),
@@ -76,29 +92,51 @@ class BottomNav extends StatelessWidget {
 class _NavItem extends StatelessWidget {
   const _NavItem({
     required this.icon,
+    required this.activeIcon,
     required this.label,
     required this.active,
     required this.onTap,
   });
 
   final AppIconData icon;
+  final AppIconData activeIcon;
   final String label;
   final bool active;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final color = active ? AppColors.navy : AppColors.textMuted;
-    final iconColor = active ? AppColors.navy : AppColors.iconMuted;
-    return InkWell(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AppIcon(icon, color: iconColor),
-          const SizedBox(height: 4),
-          Text(label, style: AppText.nav.copyWith(color: color)),
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: active
+                ? BoxDecoration(
+                    color: AppColors.secondary,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: AppShadows.sm,
+                  )
+                : null,
+            // Active is shown by the pill and the filled icon, not colour
+            // alone.
+            child: active
+                ? AppIcon(activeIcon, color: AppColors.onSecondary)
+                : AppIcon(icon, color: AppColors.onSurfaceVariant),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            AppText.caps(label),
+            semanticsLabel: label,
+            style: AppText.nav.copyWith(
+              color: active ? AppColors.onSurface : AppColors.onSurfaceVariant,
+            ),
+          ),
         ],
       ),
     );

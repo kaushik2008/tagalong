@@ -1,12 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
+import 'app_icon.dart';
+import 'stamp.dart';
 
 enum _Kind { primary, secondary, danger, smallPrimary, smallSecondary }
 
 /// The five Figma button components:
 /// Button/Primary, Button/Secondary, Button/Danger,
 /// Button/Small Primary and Button/Small Secondary.
+///
+/// Labels are shown in uppercase; write them in normal case.
+/// Use one gold primary button per screen.
 class AppButton extends StatelessWidget {
   const AppButton.primary(this.label, {super.key, this.onPressed, this.expand = true})
       : _kind = _Kind.primary;
@@ -31,53 +36,91 @@ class AppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final small = _kind == _Kind.smallPrimary || _kind == _Kind.smallSecondary;
-    final filled = _kind == _Kind.primary || _kind == _Kind.smallPrimary;
-    final background = filled ? AppColors.gold : AppColors.surface;
-    final borderColor = switch (_kind) {
-      _Kind.primary || _Kind.smallPrimary => AppColors.gold,
-      _Kind.danger => AppColors.danger,
-      _ => AppColors.border,
-    };
-    final textColor = switch (_kind) {
-      _Kind.danger => AppColors.danger,
-      _Kind.smallSecondary => AppColors.textPrimary,
-      _ => AppColors.navy,
-    };
-    final radius = BorderRadius.circular(small ? 10 : 12);
+    final gold = _kind == _Kind.primary || _kind == _Kind.smallPrimary;
+    // Text on gold is always navy, never white.
+    final ink = _kind == _Kind.danger ? AppColors.error : AppColors.onPrimary;
 
     return Opacity(
       opacity: onPressed == null ? 0.5 : 1,
-      child: Material(
-        color: background,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(color: borderColor),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: Container(
-            // Full width when expanded; never taller than the label needs.
-            width: expand ? double.infinity : null,
-            padding: small
-                ? const EdgeInsets.symmetric(horizontal: 14, vertical: 8)
-                : const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-            child: Text(
-              label,
-              maxLines: 1,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: (small ? AppText.smallStrong : AppText.button)
-                  .copyWith(color: textColor),
-            ),
-          ),
+      child: Stamp(
+        onTap: onPressed,
+        color: gold ? AppColors.primary : AppColors.surface,
+        pressedColor: gold ? AppColors.primaryPressed : null,
+        radius: small ? 10 : 12,
+        // Only the big gold button gets the deeper shadow.
+        depth: _kind == _Kind.primary ? 4 : 2,
+        width: expand ? double.infinity : null,
+        padding: small
+            ? const EdgeInsets.symmetric(horizontal: 14, vertical: 8)
+            : const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        child: Text(
+          AppText.caps(label),
+          semanticsLabel: label,
+          maxLines: 1,
+          textAlign: TextAlign.center,
+          overflow: TextOverflow.ellipsis,
+          style: (small ? AppText.chip : AppText.button).copyWith(color: ink),
         ),
       ),
     );
   }
 }
 
+/// A square button holding just an icon (the map and bell on the feed).
+class IconStampButton extends StatelessWidget {
+  const IconStampButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.showDot = false,
+  });
+
+  final AppIconData icon;
+
+  /// Read out by screen readers; the button has no text of its own.
+  final String label;
+  final VoidCallback onPressed;
+
+  /// A gold dot in the corner: there is something new.
+  final bool showDot;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stamp(
+      onTap: onPressed,
+      semanticLabel: label,
+      radius: 12,
+      depth: 2,
+      width: 44,
+      height: 44,
+      alignment: Alignment.center,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          AppIcon(icon),
+          if (showDot)
+            Positioned(
+              top: -5,
+              right: -6,
+              child: Container(
+                width: 12,
+                height: 12,
+                decoration: const BoxDecoration(
+                  color: AppColors.primary,
+                  shape: BoxShape.circle,
+                  border: appBorder,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Plain text action used in top bars ("Cancel", "Share", "Leave", "Report").
+/// Shown as an uppercase label unless given a [style] of its own.
 class TextAction extends StatelessWidget {
   const TextAction(this.label, {super.key, required this.onPressed, this.style});
 
@@ -87,12 +130,16 @@ class TextAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onPressed,
-      borderRadius: BorderRadius.circular(6),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Text(label, style: style ?? AppText.link),
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Text(
+          style == null ? AppText.caps(label) : label,
+          semanticsLabel: label,
+          style: style ?? AppText.link,
+        ),
       ),
     );
   }

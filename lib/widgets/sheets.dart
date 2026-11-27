@@ -8,6 +8,7 @@ import '../theme.dart';
 import 'buttons.dart';
 import 'fields.dart';
 import 'pick_chip.dart';
+import 'stamp.dart';
 
 /// Short message at the bottom of the screen.
 void toast(BuildContext context, String message) {
@@ -86,23 +87,17 @@ class _SmallDanger extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: const BorderSide(color: AppColors.danger),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onPressed,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: AppText.smallStrong.copyWith(color: AppColors.danger),
-          ),
-        ),
+    // White with red words; the border stays navy like every other.
+    return Stamp(
+      onTap: onPressed,
+      radius: 10,
+      depth: 2,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: Text(
+        AppText.caps(label),
+        semanticsLabel: label,
+        textAlign: TextAlign.center,
+        style: AppText.chip.copyWith(color: AppColors.error),
       ),
     );
   }
