@@ -358,6 +358,77 @@ void main() {
     });
   });
 
+  group('approve requests', () {
+    test('requests are read apart from who is going', () {
+      final rows = loadFixture();
+      final dinner = (rows['outings'] as List)
+              .firstWhere((o) => o['what'] == 'Dinner at Crossroads')
+          as Map<String, dynamic>;
+      dinner['requires_approval'] = true;
+      (dinner['outing_members'] as List).add({
+        'user_id': 'someone-waiting',
+        'status': 'requested',
+        'joined_at': '2026-11-20T00:00:00Z',
+      });
+
+      final parsed = _snapshot(rows)
+          .outings
+          .firstWhere((o) => o.what == 'Dinner at Crossroads');
+      expect(parsed.requiresApproval, isTrue);
+      expect(parsed.requestedIds, ['someone-waiting']);
+      expect(parsed.memberIds, isNot(contains('someone-waiting')));
+    });
+
+    test('joining asks first, and the request can be taken back', () async {
+      final (repo, fake) = await _signedIn();
+      final dinner = _outingNamed(repo, 'Dinner at Crossroads');
+      ((fake.rows['outings'] as List).firstWhere((o) => o['id'] == dinner.id)
+          as Map<String, dynamic>)['requires_approval'] = true;
+      await repo.refresh();
+      expect(repo.outing(dinner.id)!.requiresApproval, isTrue);
+
+      await repo.joinOuting(dinner.id);
+      expect(repo.outing(dinner.id)!.requestedIds, [repo.meId]);
+      expect(repo.outing(dinner.id)!.memberIds, isNot(contains(repo.meId)));
+
+      await repo.leaveOuting(dinner.id);
+      expect(repo.outing(dinner.id)!.requestedIds, isEmpty);
+    });
+
+    test('the host hears about a request and answers it', () async {
+      final (repo, fake) = await _signedIn();
+      final mine = repo.outings.firstWhere(
+          (o) => o.hostId == repo.meId && !o.cancelled && repo.isUpcoming(o));
+      final asker = repo.people.keys
+          .firstWhere((id) => id != repo.meId && !mine.memberIds.contains(id));
+      expect(repo.joinRequestsForMe, isEmpty);
+
+      fake.someoneAsksToJoin(mine.id, asker);
+      // Changes are gathered for a moment before reloading.
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      expect(repo.joinRequestsForMe.single.userId, asker);
+      expect(repo.hasNews, isTrue);
+
+      await repo.respondJoinRequest(mine.id, asker, accept: true);
+      expect(fake.calls.last,
+          'respond_join_request ${mine.id} $asker accept=true');
+      expect(repo.outing(mine.id)!.memberIds, contains(asker));
+      expect(repo.joinRequestsForMe, isEmpty);
+    });
+
+    test('posting sends the "approve requests" choice', () async {
+      final (repo, fake) = await _signedIn();
+      final created = await repo.createOuting(OutingDraft()
+        ..what = 'Quiet study table'
+        ..category = Category.study
+        ..placeName = 'Moffitt Library'
+        ..startsAt = fixtureNow.add(const Duration(hours: 5))
+        ..requiresApproval = true);
+      expect(created.requiresApproval, isTrue);
+      expect(fake.calls, contains('create_outing Quiet study table'));
+    });
+  });
+
   group('staying live', () {
     test('someone else joining shows up without a refresh', () async {
       final (repo, fake) = await _signedIn();

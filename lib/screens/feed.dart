@@ -123,7 +123,7 @@ class FeedScreen extends StatelessWidget {
             _HeaderButton(
               key: const ValueKey('notifications-bell'),
               icon: AppIcons.bell,
-              showDot: repo.unreadNotificationCount > 0,
+              showDot: repo.hasNews,
               onTap: () => context.push('/notifications'),
             ),
             const SizedBox(width: 8),

@@ -276,24 +276,49 @@ class _OutingFormState extends State<OutingForm> {
       Labeled(
         'Expected group size',
         gap: 8,
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _Stepper(
-              value: _d.expectedSize,
-              onChanged: (v) => setState(() => _d.expectedSize = v),
+            Row(
+              children: [
+                _Stepper(
+                  value: _d.expectedSize,
+                  onChanged: (v) => setState(() => _d.expectedSize = v),
+                ),
+                const SizedBox(width: 16),
+                InkWell(
+                  onTap: () => setState(() => _d.hardLimit = !_d.hardLimit),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CheckBox(checked: _d.hardLimit),
+                      const SizedBox(width: 8),
+                      Text('Hard limit',
+                          style: AppText.small
+                              .copyWith(color: AppColors.textPrimary)),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 16),
+            const SizedBox(height: 12),
+            // "Approve requests" (F9): people ask, and you accept or decline.
             InkWell(
-              onTap: () => setState(() => _d.hardLimit = !_d.hardLimit),
+              key: const ValueKey('approve-requests'),
+              onTap: () => setState(
+                  () => _d.requiresApproval = !_d.requiresApproval),
               borderRadius: BorderRadius.circular(6),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CheckBox(checked: _d.hardLimit),
+                  CheckBox(checked: _d.requiresApproval),
                   const SizedBox(width: 8),
-                  Text('Hard limit',
-                      style: AppText.small
-                          .copyWith(color: AppColors.textPrimary)),
+                  Flexible(
+                    child: Text('Approve each person before they join',
+                        style: AppText.small
+                            .copyWith(color: AppColors.textPrimary)),
+                  ),
                 ],
               ),
             ),

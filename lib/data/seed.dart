@@ -141,6 +141,8 @@ void seedDemoData(Repo repo) {
     List<String> groups = const [],
     Set<int> repeat = const {},
     List<String> going = const [],
+    bool approval = false,
+    List<String> asking = const [],
   }) {
     final p = place(at ?? startingFrom);
     final draft = OutingDraft()
@@ -153,13 +155,16 @@ void seedDemoData(Repo repo) {
       ..startsAt = when
       ..expectedSize = size
       ..hardLimit = hardLimit
+      ..requiresApproval = approval
       ..estimatedCost = cost
       ..isPublic = !friends && onlyFriends.isEmpty && groups.isEmpty
       ..shareWithFriends = friends
       ..specificFriendIds = {...onlyFriends}
       ..groupIds = {...groups}
       ..repeatDays = {...repeat};
-    repo.createOutingAs(host, draft).memberIds.addAll(going);
+    repo.createOutingAs(host, draft)
+      ..memberIds.addAll(going)
+      ..requestedIds.addAll(asking);
   }
 
   // From the Figma frames.
@@ -232,6 +237,8 @@ void seedDemoData(Repo repo) {
       size: 6,
       hardLimit: true,
       cost: 8,
+      // The host approves people first, so you see "Ask to join".
+      approval: true,
       going: ['liam', 'aisha', 'zoe', 'tessa']);
   outing('zoe', 'Thrifting on Telegraph', Category.other, day(2, 15),
       at: 'Mars Mercantile', size: 4, going: ['maya']);
@@ -263,7 +270,10 @@ void seedDemoData(Repo repo) {
       size: 6,
       cost: 0,
       repeat: {2, 4},
-      going: ['noah']);
+      // Yours, with two people waiting for your answer.
+      approval: true,
+      going: ['noah'],
+      asking: ['zoe', 'ben']);
 
   // Shared with friends or groups only.
   outing('priya', 'Coffee and problem sets', Category.study, day(1, 10),

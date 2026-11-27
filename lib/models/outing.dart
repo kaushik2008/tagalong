@@ -15,6 +15,7 @@ class Outing {
     required this.startsAt,
     required this.expectedSize,
     this.hardLimit = false,
+    this.requiresApproval = false,
     this.isPublic = true,
     this.shareWithFriends = false,
     Set<String>? specificFriendIds,
@@ -24,10 +25,12 @@ class Outing {
     this.seriesId,
     this.cancelled = false,
     List<String>? memberIds,
+    List<String>? requestedIds,
   })  : specificFriendIds = specificFriendIds ?? {},
         groupIds = groupIds ?? {},
         repeatDays = repeatDays ?? {},
-        memberIds = memberIds ?? [hostId];
+        memberIds = memberIds ?? [hostId],
+        requestedIds = requestedIds ?? [];
 
   final String id;
   final String hostId;
@@ -42,6 +45,10 @@ class Outing {
 
   /// Blocks joins once [expectedSize] people are going.
   bool hardLimit;
+
+  /// "Approve requests" (F9): tapping Join sends the host a request, and the
+  /// person is going only once the host accepts.
+  bool requiresApproval;
 
   // Who sees it: Everyone, All friends, Specific friends, groups.
   bool isPublic;
@@ -61,6 +68,9 @@ class Outing {
 
   /// Who's going. The host is always first.
   List<String> memberIds;
+
+  /// Who asked to join and is waiting for the host's answer, oldest first.
+  List<String> requestedIds;
 
   int get goingCount => memberIds.length;
   int get spotsLeft => (expectedSize - goingCount).clamp(0, expectedSize);
@@ -85,6 +95,7 @@ class OutingDraft {
         startsAt = o.startsAt,
         expectedSize = o.expectedSize,
         hardLimit = o.hardLimit,
+        requiresApproval = o.requiresApproval,
         isPublic = o.isPublic,
         shareWithFriends = o.shareWithFriends,
         specificFriendIds = {...o.specificFriendIds},
@@ -101,6 +112,7 @@ class OutingDraft {
   DateTime? startsAt;
   int expectedSize = 4;
   bool hardLimit = false;
+  bool requiresApproval = false;
   bool isPublic = true;
   bool shareWithFriends = false;
   Set<String> specificFriendIds = {};

@@ -97,8 +97,16 @@ abstract class Backend {
   Future<void> updateOuting(String id, OutingDraft draft,
       {required bool wholeSeries});
   Future<void> cancelOuting(String id, {required bool wholeSeries});
+  /// join_outing(). When the host approves people first, this sends them
+  /// a request instead of joining.
   Future<void> joinOuting(String id);
+
+  /// leave_outing(): leave, or take back a request.
   Future<void> leaveOuting(String id);
+
+  /// respond_join_request(): the host accepts or declines someone who asked.
+  Future<void> respondJoinRequest(String outingId, String userId,
+      {required bool accept});
 
   /// Alerts everyone the outing was shared with. Best effort.
   Future<void> notifyOuting(String id);

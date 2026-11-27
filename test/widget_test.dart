@@ -57,6 +57,62 @@ void main() {
     });
   });
 
+  group('approve requests', () {
+    testWidgets('the host sees who is asking and can accept', (tester) async {
+      await tester.pumpWidget(TagAlongApp(repo: Repo()..signInAsDemoUser()));
+      await tester.pumpAndSettle();
+
+      // The inbox lists the people waiting for an answer first.
+      await tester.tap(find.byKey(const ValueKey('notifications-bell')));
+      await tester.pumpAndSettle();
+      expect(find.text('Waiting for your answer'), findsOneWidget);
+      await tester.tap(find.text('Zoe asked to join'));
+      await tester.pumpAndSettle();
+
+      // The outing has both requests, each with Accept and Decline.
+      final card = find.byKey(const ValueKey('join-request-zoe'));
+      await tester.scrollUntilVisible(card, 200,
+          scrollable: find.byType(Scrollable).last);
+      expect(find.text('Asking to join · 2'), findsOneWidget);
+      await tester.tap(
+          find.descendant(of: card, matching: find.text('Accept')));
+      await tester.pumpAndSettle();
+      expect(find.text('Zoe is going.'), findsOneWidget);
+      expect(find.text('Asking to join · 1'), findsOneWidget);
+      expect(card, findsNothing);
+    });
+
+    testWidgets('a joiner asks, then can take the request back',
+        (tester) async {
+      await tester.pumpWidget(TagAlongApp(repo: Repo()..signInAsDemoUser()));
+      await tester.pumpAndSettle();
+
+      // Alex approves each person for board games.
+      final games = find.text('Board games at Victory Point');
+      // The feed itself, not one of the sideways rows of chips inside it.
+      final feed = find
+          .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down)
+          .first;
+      await tester.scrollUntilVisible(games, 200, scrollable: feed);
+      await tester.ensureVisible(games);
+      await tester.pumpAndSettle();
+      await tester.tap(games);
+      await tester.pumpAndSettle();
+      expect(find.text('Alex approves each person before they join'),
+          findsOneWidget);
+
+      await tester.tap(find.text('Ask to join'));
+      await tester.pumpAndSettle();
+      expect(find.text('Withdraw request'), findsOneWidget);
+      expect(find.text('Waiting for Alex'), findsOneWidget);
+
+      await tester.tap(find.text('Withdraw request'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ask to join'), findsOneWidget);
+    });
+  });
+
   group('connected', () {
     testWidgets('Google sign-in leads to the feed, and joining works',
         (tester) async {

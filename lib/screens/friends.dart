@@ -7,11 +7,10 @@ import '../models/category.dart';
 import '../models/person.dart';
 import '../theme.dart';
 import '../widgets/app_icon.dart';
-import '../widgets/avatar.dart';
-import '../widgets/buttons.dart';
 import '../widgets/fields.dart';
 import '../widgets/list_row.dart';
 import '../widgets/page.dart';
+import '../widgets/request_card.dart';
 import '../widgets/sheets.dart';
 
 /// 09 Friends  ·  /friends
@@ -125,70 +124,22 @@ class _RequestRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final repo = RepoScope.of(context);
     final p = person;
-    return Material(
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Column(
-          children: [
-            InkWell(
-              onTap: () => context.push('/people/${p.id}'),
-              child: Row(
-                children: [
-                  Avatar(p.initials, size: 40),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(p.name, style: AppText.section),
-                        const SizedBox(height: 2),
-                        Text(repo.personSubtitle(p.id), style: AppText.caption),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: AppButton.smallPrimary(
-                    'Accept',
-                    expand: true,
-                    onPressed: () async {
-                      // Looked up now: this row is gone once it's accepted.
-                      final messenger = ScaffoldMessenger.of(context);
-                      final ok = await tryRule(context,
-                          () => repo.respondFriendRequest(p.id, accept: true));
-                      if (ok) {
-                        messenger.showSnackBar(SnackBar(
-                          content: Text('You and ${p.firstName} are friends.'),
-                        ));
-                      }
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: AppButton.smallSecondary(
-                    'Decline',
-                    expand: true,
-                    onPressed: () => tryRule(context,
-                        () => repo.respondFriendRequest(p.id, accept: false)),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+    return RequestCard(
+      person: p,
+      subtitle: repo.personSubtitle(p.id),
+      onAccept: () async {
+        // Looked up now: this row is gone once it's accepted.
+        final messenger = ScaffoldMessenger.of(context);
+        final ok = await tryRule(
+            context, () => repo.respondFriendRequest(p.id, accept: true));
+        if (ok) {
+          messenger.showSnackBar(SnackBar(
+            content: Text('You and ${p.firstName} are friends.'),
+          ));
+        }
+      },
+      onDecline: () => tryRule(
+          context, () => repo.respondFriendRequest(p.id, accept: false)),
     );
   }
 }

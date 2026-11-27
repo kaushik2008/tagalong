@@ -202,6 +202,7 @@ class FakeBackend implements Backend {
       'starts_at': draft.startsAt!.toUtc().toIso8601String(),
       'expected_size': draft.expectedSize,
       'hard_limit': draft.hardLimit,
+      'requires_approval': draft.requiresApproval,
       'is_public': draft.isPublic,
       'share_with_friends': draft.shareWithFriends,
       'estimated_cost': draft.estimatedCost,
@@ -239,11 +240,37 @@ class FakeBackend implements Backend {
   @override
   Future<void> joinOuting(String id) async {
     _did('join_outing $id');
-    (_outing(id)['outing_members'] as List).add({
+    final members = _outing(id)['outing_members'] as List;
+    members.removeWhere((m) => m['user_id'] == meId);
+    members.add({
       'user_id': meId,
-      'status': 'joined',
+      // Like join_outing(): a request when the host approves people first.
+      'status': _outing(id)['requires_approval'] == true ? 'requested' : 'joined',
       'joined_at': fixtureNow.toUtc().toIso8601String(),
     });
+  }
+
+  @override
+  Future<void> respondJoinRequest(String outingId, String userId,
+      {required bool accept}) async {
+    _did('respond_join_request $outingId $userId accept=$accept');
+    for (final m in _outing(outingId)['outing_members'] as List) {
+      if (m['user_id'] == userId && m['status'] == 'requested') {
+        m['status'] = accept ? 'joined' : 'left';
+      }
+    }
+  }
+
+  /// Someone else asks to join an outing whose host approves people first,
+  /// as Realtime would report it.
+  void someoneAsksToJoin(String outingId, String userId) {
+    _outing(outingId)['requires_approval'] = true;
+    (_outing(outingId)['outing_members'] as List).add({
+      'user_id': userId,
+      'status': 'requested',
+      'joined_at': fixtureNow.toUtc().toIso8601String(),
+    });
+    _remote.add(null);
   }
 
   @override

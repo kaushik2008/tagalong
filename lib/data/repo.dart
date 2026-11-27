@@ -641,6 +641,28 @@ class Repo extends ChangeNotifier {
   int get unreadNotificationCount =>
       notifications.where((n) => n.unread).length;
 
+  /// People waiting for your answer on outings you host (F9), soonest
+  /// outing first.
+  List<({Outing outing, String userId})> get joinRequestsForMe {
+    final mine = outings
+        .where((o) =>
+            o.hostId == meId &&
+            !o.cancelled &&
+            isUpcoming(o) &&
+            o.requestedIds.isNotEmpty)
+        .toList()
+      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    return [
+      for (final o in mine)
+        for (final id in o.requestedIds) (outing: o, userId: id),
+    ];
+  }
+
+  /// Lights the bell on the feed: something unread in the inbox, or someone
+  /// waiting for your answer.
+  bool get hasNews =>
+      unreadNotificationCount > 0 || joinRequestsForMe.isNotEmpty;
+
   /// Marks your notifications as read (opening the inbox does this).
   Future<void> markNotificationsRead() async {
     if (unreadNotificationCount == 0) return;
@@ -1021,6 +1043,7 @@ class Repo extends ChangeNotifier {
           startsAt: date,
           expectedSize: draft.expectedSize,
           hardLimit: draft.hardLimit,
+          requiresApproval: draft.requiresApproval,
           isPublic: draft.isPublic,
           shareWithFriends: draft.shareWithFriends,
           specificFriendIds: {...draft.specificFriendIds},
@@ -1072,6 +1095,7 @@ class Repo extends ChangeNotifier {
                 when.hour, when.minute)
         ..expectedSize = draft.expectedSize
         ..hardLimit = draft.hardLimit
+        ..requiresApproval = draft.requiresApproval
         ..isPublic = draft.isPublic
         ..shareWithFriends = draft.shareWithFriends
         ..specificFriendIds = {...draft.specificFriendIds}
@@ -1105,7 +1129,9 @@ class Repo extends ChangeNotifier {
   }
 
   /// join_outing(). The server checks the hard limit while holding a lock on
-  /// the outing, so two people can't take the last spot.
+  /// the outing, so two people can't take the last spot. When the host
+  /// approves people first ([Outing.requiresApproval]), this sends a request
+  /// instead and you are going only once the host accepts.
   Future<void> joinOuting(String id) async {
     if (!isDemo) {
       await _send((b) => b.joinOuting(id));
@@ -1115,12 +1141,19 @@ class Repo extends ChangeNotifier {
     if (o.cancelled) throw RuleError('This outing was cancelled.');
     if (!canSee(o)) throw RuleError('This outing isn\'t shared with you.');
     if (o.memberIds.contains(meId)) return;
+    if (o.requiresApproval) {
+      // Whether there is still room is checked when the host accepts.
+      if (!o.requestedIds.contains(meId)) o.requestedIds.add(meId);
+      _changed();
+      return;
+    }
     if (o.isFull) throw RuleError('This outing is full.');
     o.memberIds.add(meId);
     _changed();
   }
 
-  /// leave_outing(). The host can't leave, only cancel.
+  /// leave_outing(): leave, or take back a request. The host can't leave,
+  /// only cancel.
   Future<void> leaveOuting(String id) async {
     if (!isDemo) {
       await _send((b) => b.leaveOuting(id));
@@ -1129,6 +1162,29 @@ class Repo extends ChangeNotifier {
     final o = outing(id)!;
     if (o.hostId == meId) throw RuleError('Hosts cancel instead of leaving.');
     o.memberIds.remove(meId);
+    o.requestedIds.remove(meId);
+    _changed();
+  }
+
+  /// respond_join_request(). The host accepts or declines someone who asked
+  /// to join (F9).
+  Future<void> respondJoinRequest(String outingId, String userId,
+      {required bool accept}) async {
+    if (!isDemo) {
+      await _send(
+          (b) => b.respondJoinRequest(outingId, userId, accept: accept));
+      return;
+    }
+    final o = outing(outingId)!;
+    if (o.hostId != meId) {
+      throw RuleError('Only the host can answer requests.');
+    }
+    if (!o.requestedIds.contains(userId)) {
+      throw RuleError('That request is no longer waiting.');
+    }
+    if (accept && o.isFull) throw RuleError('This outing is full.');
+    o.requestedIds.remove(userId);
+    if (accept) o.memberIds.add(userId);
     _changed();
   }
 

@@ -153,16 +153,23 @@ Group groupFromRow(Map<String, dynamic> row) {
 Outing outingFromRow(Map<String, dynamic> row) {
   final hostId = row['host_id'] as String;
 
-  // Who's going: joined only, host first, then in the order they joined.
-  final joined = ((row['outing_members'] as List?) ?? const [])
+  // Everyone with a row, in the order they joined or asked. People who
+  // left keep a row marked 'left' and are skipped.
+  final members = ((row['outing_members'] as List?) ?? const [])
       .cast<Map<String, dynamic>>()
-      .where((m) => m['status'] == 'joined')
       .toList()
     ..sort((a, b) => _byTime(a['joined_at'], b['joined_at']));
+  // Who's going: host first.
   final memberIds = [
     hostId,
-    for (final m in joined)
-      if (m['user_id'] != hostId) m['user_id'] as String,
+    for (final m in members)
+      if (m['status'] == 'joined' && m['user_id'] != hostId)
+        m['user_id'] as String,
+  ];
+  // Who asked to join and is waiting for the host (F9).
+  final requestedIds = [
+    for (final m in members)
+      if (m['status'] == 'requested') m['user_id'] as String,
   ];
 
   final seriesId = row['series_id'] as String?;
@@ -179,6 +186,7 @@ Outing outingFromRow(Map<String, dynamic> row) {
     startsAt: DateTime.parse(row['starts_at'] as String).toLocal(),
     expectedSize: (row['expected_size'] as num).toInt(),
     hardLimit: row['hard_limit'] == true,
+    requiresApproval: row['requires_approval'] == true,
     isPublic: row['is_public'] == true,
     shareWithFriends: row['share_with_friends'] == true,
     specificFriendIds: {
@@ -197,6 +205,7 @@ Outing outingFromRow(Map<String, dynamic> row) {
     seriesId: seriesId,
     cancelled: row['status'] == 'cancelled',
     memberIds: memberIds,
+    requestedIds: requestedIds,
   );
 }
 

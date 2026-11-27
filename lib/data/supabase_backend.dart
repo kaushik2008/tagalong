@@ -270,6 +270,7 @@ class SupabaseBackend implements Backend {
         'p_starts_at': d.startsAt?.toUtc().toIso8601String(),
         'p_expected_size': d.expectedSize,
         'p_hard_limit': d.hardLimit,
+        'p_requires_approval': d.requiresApproval,
         'p_is_public': d.isPublic,
         'p_share_with_friends': d.shareWithFriends,
         'p_friend_ids': d.specificFriendIds.toList(),
@@ -307,6 +308,15 @@ class SupabaseBackend implements Backend {
   @override
   Future<void> leaveOuting(String id) =>
       _guard(() => _client.rpc('leave_outing', params: {'p_outing_id': id}));
+
+  @override
+  Future<void> respondJoinRequest(String outingId, String userId,
+          {required bool accept}) =>
+      _guard(() => _client.rpc('respond_join_request', params: {
+            'p_outing_id': outingId,
+            'p_user_id': userId,
+            'p_accept': accept,
+          }));
 
   @override
   Future<void> notifyOuting(String id) async {

@@ -112,6 +112,55 @@ void main() {
       expect(outing.memberIds.first, demoUserId);
       await expectLater(repo.leaveOuting(outing.id), _refused);
     });
+
+    test('with "approve requests" on, joining asks the host first', () async {
+      final repo = _repo();
+      final outing = await repo.createOuting(_draft()
+        ..expectedSize = 2
+        ..hardLimit = true
+        ..requiresApproval = true);
+      List<String> waiting() => [
+            for (final r in repo.joinRequestsForMe)
+              if (r.outing.id == outing.id) r.userId,
+          ];
+
+      // Two people ask. Neither is going yet, so nobody is turned away for
+      // lack of room.
+      repo.signIn('jordan@berkeley.edu');
+      await repo.joinOuting(outing.id);
+      repo.signIn('maya@berkeley.edu');
+      await repo.joinOuting(outing.id);
+      expect(outing.memberIds, [demoUserId]);
+      expect(outing.requestedIds, ['jordan', 'maya']);
+      // Only the host can answer.
+      await expectLater(
+          repo.respondJoinRequest(outing.id, 'jordan', accept: true), _refused);
+
+      repo.signInAsDemoUser();
+      expect(waiting(), ['jordan', 'maya']);
+
+      await repo.respondJoinRequest(outing.id, 'jordan', accept: true);
+      expect(outing.memberIds, [demoUserId, 'jordan']);
+      // That filled it, so the other request can only be declined.
+      await expectLater(
+          repo.respondJoinRequest(outing.id, 'maya', accept: true), _refused);
+      await repo.respondJoinRequest(outing.id, 'maya', accept: false);
+      expect(outing.memberIds, [demoUserId, 'jordan']);
+      expect(outing.requestedIds, isEmpty);
+      expect(waiting(), isEmpty);
+    });
+
+    test('a request to join can be taken back', () async {
+      final repo = _repo();
+      final outing = await repo.createOuting(_draft()..requiresApproval = true);
+
+      repo.signIn('jordan@berkeley.edu');
+      await repo.joinOuting(outing.id);
+      expect(outing.requestedIds, ['jordan']);
+      await repo.leaveOuting(outing.id);
+      expect(outing.requestedIds, isEmpty);
+      expect(outing.memberIds, [demoUserId]);
+    });
   });
 
   group('repeating outings', () {

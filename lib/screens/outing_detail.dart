@@ -15,6 +15,7 @@ import '../widgets/list_row.dart';
 import '../widgets/outing_map.dart';
 import '../widgets/page.dart';
 import '../widgets/pick_chip.dart';
+import '../widgets/request_card.dart';
 import '../widgets/sheets.dart';
 
 /// Where a person's row leads: your own profile tab, or theirs.
@@ -75,6 +76,8 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
     final host = repo.person(o.hostId);
     final isHost = o.hostId == repo.meId;
     final joined = o.memberIds.contains(repo.meId);
+    // Asked to join and waiting for the host (F9).
+    final asked = o.requestedIds.contains(repo.meId);
     final friendsGoing = repo.friendsGoingCount(o);
     final cost = costLong(o.estimatedCost);
     final spots = o.hardLimit
@@ -124,14 +127,27 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
         'Leave outing',
         onPressed: () => tryRule(context, () => repo.leaveOuting(o.id)),
       );
+    } else if (asked) {
+      action = AppButton.secondary(
+        'Withdraw request',
+        onPressed: () => tryRule(context, () => repo.leaveOuting(o.id)),
+      );
     } else {
+      // When the host approves people first, the button asks instead.
+      final asks = o.requiresApproval;
       action = AppButton.primary(
-        o.isFull ? 'Full' : 'Join outing',
+        o.isFull ? 'Full' : (asks ? 'Ask to join' : 'Join outing'),
         onPressed: o.isFull
             ? null
             : () async {
                 final ok = await tryRule(context, () => repo.joinOuting(o.id));
-                if (ok && context.mounted) toast(context, 'You\'re going.');
+                if (ok && context.mounted) {
+                  toast(
+                      context,
+                      asks
+                          ? 'Request sent. ${host.firstName} will answer.'
+                          : 'You\'re going.');
+                }
               },
       );
     }
@@ -156,6 +172,8 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
                 const SizedBox(height: 2),
                 if (isHost)
                   Text('You\'re hosting', style: AppText.caption)
+                else if (asked)
+                  Text('Waiting for ${host.firstName}', style: AppText.caption)
                 else
                   TextAction(
                     'Report',
@@ -191,6 +209,12 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
             if (o.isRepeating)
               _Detail(AppIcons.repeat, 'Repeats ${repeatList(o.repeatDays)}',
                   iconColor: AppColors.iconMuted),
+            if (o.requiresApproval)
+              _Detail(
+                  AppIcons.check,
+                  isHost
+                      ? 'You approve each person before they join'
+                      : '${host.firstName} approves each person before they join'),
             _Detail(
               AppIcons.users18,
               'Visible to ${repo.visibilityLabel(o)}',
@@ -208,6 +232,30 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
           trailing: friendWord(repo, host.id),
           onTap: () => context.push(profilePath(repo, host.id)),
         ),
+        // The host's list of people asking to join (F9).
+        if (isHost && !o.cancelled && o.requestedIds.isNotEmpty) ...[
+          Text('Asking to join · ${o.requestedIds.length}',
+              style: AppText.section),
+          for (final id in o.requestedIds)
+            RequestCard(
+              key: ValueKey('join-request-$id'),
+              person: repo.person(id),
+              subtitle: repo.personSubtitle(id),
+              onAccept: () async {
+                final name = repo.person(id).firstName;
+                // Looked up now: this card is gone once it's answered.
+                final messenger = ScaffoldMessenger.of(context);
+                final ok = await tryRule(context,
+                    () => repo.respondJoinRequest(o.id, id, accept: true));
+                if (ok) {
+                  messenger
+                      .showSnackBar(SnackBar(content: Text('$name is going.')));
+                }
+              },
+              onDecline: () => tryRule(context,
+                  () => repo.respondJoinRequest(o.id, id, accept: false)),
+            ),
+        ],
         InkWell(
           onTap: showAttendees,
           borderRadius: BorderRadius.circular(12),

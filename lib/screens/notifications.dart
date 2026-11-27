@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/repo_scope.dart';
 import '../models/app_notification.dart';
+import '../theme.dart';
 import '../util/format.dart';
 import '../widgets/list_row.dart';
 import '../widgets/page.dart';
@@ -12,6 +13,7 @@ import '../widgets/sheets.dart';
 ///
 /// Outings that were shared with you, and outings you joined that were
 /// cancelled. This is how "app notification" alerts are seen (F11, F12).
+/// People asking to join an outing you host (F9) are listed first.
 /// There is no Figma frame for it; it is built from the same top bar and
 /// list rows as the Friends and Groups pages.
 class NotificationsScreen extends StatefulWidget {
@@ -45,14 +47,29 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) {
     final repo = RepoScope.of(context);
     final items = repo.notifications;
+    final requests = repo.joinRequestsForMe;
 
     return AppPage(
       gap: 14,
       children: [
         const TopBar(title: 'Notifications'),
-        if (items.isEmpty)
+        if (items.isEmpty && requests.isEmpty)
           const EmptyNote('Nothing yet. When someone shares an outing with '
               'you, or cancels one you joined, it shows up here.'),
+        // These stay until you answer them on the outing's page.
+        if (requests.isNotEmpty) ...[
+          Text('Waiting for your answer', style: AppText.section),
+          for (final r in requests)
+            ListRow(
+              initials: repo.person(r.userId).initials,
+              title: '${repo.person(r.userId).firstName} asked to join',
+              subtitle:
+                  '${whenLabel(r.outing.startsAt, repo.now)} · ${r.outing.what}',
+              trailing: 'Answer',
+              onTap: () => context.push('/outings/${r.outing.id}'),
+            ),
+          if (items.isNotEmpty) Text('Earlier', style: AppText.section),
+        ],
         for (final n in items) _row(context, n),
       ],
     );
