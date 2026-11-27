@@ -8,6 +8,7 @@ import '../models/category.dart';
 import '../models/outing.dart';
 import '../services/location.dart';
 import 'backend.dart';
+import 'places.dart';
 import 'rule_error.dart';
 import 'snapshot.dart';
 
@@ -328,6 +329,41 @@ class SupabaseBackend implements Backend {
       debugPrint('notify-outing did not run: $e');
     }
   }
+
+  // ---- Places ------------------------------------------------------------
+
+  @override
+  Future<List<Place>?> searchPlaces(String query) async {
+    try {
+      final reply = await _client.functions
+          .invoke('places-search', body: {'query': query});
+      final data = reply.data;
+      final found = data is Map ? data['places'] : null;
+      return [
+        for (final p in (found as List? ?? const []))
+          if (p is Map && p['name'] is String && p['lat'] is num)
+            Place(
+              p['name'] as String,
+              _shortAddress((p['address'] as String?) ?? ''),
+              (p['lat'] as num).toDouble(),
+              (p['lng'] as num).toDouble(),
+            ),
+      ];
+    } on FunctionException catch (e) {
+      // 501 is the function saying it has no Google Places key yet.
+      if (e.status == 501) return null;
+      debugPrint('Place search failed: $e');
+      return const [];
+    } catch (e) {
+      debugPrint('Place search failed: $e');
+      return const [];
+    }
+  }
+
+  /// "2086 Center St, Berkeley, CA 94704, USA" -> "2086 Center St, Berkeley".
+  static String _shortAddress(String address) => address
+      .replaceFirst(RegExp(r', USA$'), '')
+      .replaceFirst(RegExp(r', CA \d{5}(-\d{4})?$'), '');
 
   // ---- Groups -------------------------------------------------------------
 

@@ -2,6 +2,7 @@
 // serves rows captured from the real database schema (see fake_backend.dart),
 // so this checks the loading code and how the Repo keeps its copy in step.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tagalong_app/data/places.dart';
 import 'package:tagalong_app/data/repo.dart';
 import 'package:tagalong_app/data/snapshot.dart';
 import 'package:tagalong_app/models/app_notification.dart';
@@ -382,6 +383,40 @@ void main() {
       final (repo, fake) = await _signedIn();
       await repo.signOut();
       expect(fake.calls, ['set_push_token null', 'signOut']);
+    });
+  });
+
+  group('place search', () {
+    test('real places come from the server', () async {
+      final (repo, fake) = await _signedIn();
+      fake.placeAnswer = [
+        const Place('Asha Tea House', '2086 Center St, Berkeley', 37.8703, -122.2685),
+      ];
+      final found = await repo.searchPlaces(' asha ');
+      expect(found!.single.name, 'Asha Tea House');
+      expect(fake.calls.last, 'places-search asha');
+
+      // No match: nothing better than the built-in list.
+      fake.placeAnswer = [];
+      expect(await repo.searchPlaces('zzzz'), isNull);
+      // One letter isn't a search.
+      expect(await repo.searchPlaces('a'), isNull);
+      expect(fake.calls.where((c) => c.startsWith('places-search')).length, 2);
+    });
+
+    test('when it is not set up, the server is asked once and no more',
+        () async {
+      final (repo, fake) = await _signedIn();
+      fake.placeAnswer = null; // the function has no Google Places key
+      expect(await repo.searchPlaces('target'), isNull);
+      expect(await repo.searchPlaces('target b'), isNull);
+      expect(fake.calls.where((c) => c.startsWith('places-search')).length, 1);
+    });
+
+    test('demo mode only has the built-in list', () async {
+      final repo = Repo(clock: () => fixtureNow)..signInAsDemoUser();
+      expect(await repo.searchPlaces('asha'), isNull);
+      expect(suggestPlaces('asha').single.name, 'Asha Tea House');
     });
   });
 

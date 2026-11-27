@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:tagalong_app/data/backend.dart';
+import 'package:tagalong_app/data/places.dart';
 import 'package:tagalong_app/data/rule_error.dart';
 import 'package:tagalong_app/data/snapshot.dart';
 import 'package:tagalong_app/models/category.dart';
@@ -287,6 +288,15 @@ class FakeBackend implements Backend {
 
   @override
   Future<void> notifyOuting(String id) async => _did('notify-outing $id');
+
+  /// What place search answers. Null is "not set up on the server".
+  List<Place>? placeAnswer;
+
+  @override
+  Future<List<Place>?> searchPlaces(String query) async {
+    calls.add('places-search $query');
+    return placeAnswer;
+  }
 
   @override
   Future<String> createGroup(String name) async {

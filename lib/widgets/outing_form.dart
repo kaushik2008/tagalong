@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/places.dart';
@@ -49,6 +51,11 @@ class _OutingFormState extends State<OutingForm> {
   late TimeOfDay _time;
   List<Place> _suggestions = const [];
 
+  // Place search on the server: asked once typing pauses. The number tells
+  // a late answer apart from the current one.
+  Timer? _searchTimer;
+  int _searchNo = 0;
+
   static String _place(OutingDraft d) => d.placeAddress.isEmpty
       ? d.placeName
       : '${d.placeName}, ${d.placeAddress}';
@@ -77,6 +84,7 @@ class _OutingFormState extends State<OutingForm> {
 
   @override
   void dispose() {
+    _searchTimer?.cancel();
     _what.dispose();
     _where.dispose();
     _cost.dispose();
@@ -93,7 +101,18 @@ class _OutingFormState extends State<OutingForm> {
         ..placeAddress = ''
         ..lat = null
         ..lng = null;
+      // The built-in Berkeley places answer at once...
       _suggestions = suggestPlaces(text);
+    });
+    // ...then real places from the server replace them, if it has any.
+    _searchTimer?.cancel();
+    final asked = ++_searchNo;
+    final repo = RepoScope.read(context);
+    _searchTimer = Timer(const Duration(milliseconds: 350), () async {
+      final found = await repo.searchPlaces(text);
+      // Too late if the text has changed or a place was picked meanwhile.
+      if (!mounted || asked != _searchNo || found == null) return;
+      setState(() => _suggestions = found.take(5).toList());
     });
   }
 
@@ -104,9 +123,12 @@ class _OutingFormState extends State<OutingForm> {
         ..placeAddress = p.address
         ..lat = p.lat
         ..lng = p.lng;
-      _where.text = '${p.name}, ${p.address}';
+      _where.text = p.address.isEmpty ? p.name : '${p.name}, ${p.address}';
       _suggestions = const [];
     });
+    // Drop any search still on its way.
+    _searchTimer?.cancel();
+    _searchNo++;
     FocusScope.of(context).unfocus();
   }
 
@@ -237,12 +259,25 @@ class _OutingFormState extends State<OutingForm> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 10),
                         child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Expanded(
-                              child: Text(p.name, style: AppText.body),
+                            // Real addresses can be long: both shorten
+                            // with "…" instead of running off the edge.
+                            Flexible(
+                              flex: 3,
+                              child: Text(p.name,
+                                  style: AppText.body,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis),
                             ),
                             const SizedBox(width: 8),
-                            Text(p.address, style: AppText.caption),
+                            Flexible(
+                              flex: 2,
+                              child: Text(p.address,
+                                  style: AppText.caption,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis),
+                            ),
                           ],
                         ),
                       ),

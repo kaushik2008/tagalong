@@ -11,6 +11,7 @@ import '../models/person.dart';
 import '../services/location.dart';
 import '../util/format.dart';
 import 'backend.dart';
+import 'places.dart';
 import 'rule_error.dart';
 import 'seed.dart';
 import 'snapshot.dart';
@@ -650,6 +651,28 @@ class Repo extends ChangeNotifier {
       return;
     }
     reports.add('${outingId ?? userId}: $reason');
+  }
+
+  // ---- Places (F2) --------------------------------------------------------
+
+  bool _placeSearchOff = false;
+
+  /// Real places for the "Where" field, from Google Places through the
+  /// places-search function. The form shows the built-in Berkeley list
+  /// ([suggestPlaces]) straight away and swaps this answer in when it
+  /// arrives. Null means there is nothing better than the built-in list:
+  /// demo mode, no match, or place search isn't set up on the server.
+  Future<List<Place>?> searchPlaces(String query) async {
+    final b = _backend;
+    final q = query.trim();
+    if (b == null || _placeSearchOff || q.length < 2) return null;
+    final found = await b.searchPlaces(q);
+    if (found == null) {
+      // Not set up. Don't ask again on every keystroke.
+      _placeSearchOff = true;
+      return null;
+    }
+    return found.isEmpty ? null : found;
   }
 
   // ---- Notifications (F12) ------------------------------------------------

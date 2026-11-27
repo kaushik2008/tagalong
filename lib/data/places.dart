@@ -1,5 +1,7 @@
-/// A place the "Where" field can suggest. Stands in for Google Places
-/// search (the places-search Edge Function); free text is always allowed.
+/// A place the "Where" field can suggest. The list below answers at once
+/// and works with no server; real places come from Google Places through
+/// the places-search Edge Function (Repo.searchPlaces) once it has a key.
+/// Free text is always allowed.
 class Place {
   const Place(this.name, this.address, this.lat, this.lng);
   final String name;

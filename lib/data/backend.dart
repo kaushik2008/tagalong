@@ -1,5 +1,6 @@
 import '../models/category.dart';
 import '../models/outing.dart';
+import 'places.dart';
 import 'snapshot.dart';
 
 /// The feed's filter chips and sort, as sent to the server.
@@ -110,6 +111,14 @@ abstract class Backend {
 
   /// Alerts everyone the outing was shared with. Best effort.
   Future<void> notifyOuting(String id);
+
+  // ---- Places ------------------------------------------------------------
+
+  /// The places-search function (F2): real places matching what was typed,
+  /// nearest campus first. Null means place search isn't set up on the
+  /// server (it has no Google Places key), so the app stops asking and uses
+  /// its built-in list. Never throws: the "Where" field also takes free text.
+  Future<List<Place>?> searchPlaces(String query);
 
   // ---- Groups -------------------------------------------------------------
 
