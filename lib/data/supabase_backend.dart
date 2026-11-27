@@ -320,15 +320,36 @@ class SupabaseBackend implements Backend {
           }));
 
   @override
-  Future<void> notifyOuting(String id) async {
+  Future<int> notifyOuting(String id) async {
     // Best effort: the outing is already posted. If the notify-outing
     // function isn't deployed yet, posting still works.
     try {
-      await _client.functions.invoke('notify-outing', body: {'outing_id': id});
+      final reply = await _client.functions
+          .invoke('notify-outing', body: {'outing_id': id});
+      final data = reply.data;
+      // Texts the function left for the host's phone (no Twilio account).
+      return data is Map
+          ? (data['device_sms_pending'] as num?)?.toInt() ?? 0
+          : 0;
     } catch (e) {
       debugPrint('notify-outing did not run: $e');
+      return 0;
     }
   }
+
+  @override
+  Future<DeviceTexts> claimDeviceTexts(String outingId) => _guard(() async {
+        final reply = await _client.rpc('claim_device_sms_targets',
+            params: {'p_outing_id': outingId});
+        final map = reply is Map ? reply : const {};
+        return DeviceTexts(
+          message: (map['message'] as String?) ?? '',
+          phones: [
+            for (final p in (map['phones'] as List? ?? const []))
+              if (p is String) p,
+          ],
+        );
+      });
 
   // ---- Places ------------------------------------------------------------
 

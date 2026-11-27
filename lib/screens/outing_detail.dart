@@ -6,6 +6,7 @@ import '../config.dart';
 import '../data/repo.dart';
 import '../data/repo_scope.dart';
 import '../models/category.dart';
+import '../services/texting.dart';
 import '../theme.dart';
 import '../util/format.dart';
 import '../widgets/app_icon.dart';
@@ -232,6 +233,29 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
           trailing: friendWord(repo, host.id),
           onTap: () => context.push(profilePath(repo, host.id)),
         ),
+        // Free-mode texting (F12): people who chose text messages, for the
+        // host's own phone to text.
+        if (isHost && canTextFromThisDevice && repo.textsWaitingFor(o.id) > 0)
+          _SendTextsCard(
+            count: repo.textsWaitingFor(o.id),
+            onOpen: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              void say(String text) =>
+                  messenger.showSnackBar(SnackBar(content: Text(text)));
+              try {
+                final texts = await repo.claimDeviceTexts(o.id);
+                if (texts.phones.isEmpty) {
+                  repo.dismissDeviceTexts(o.id);
+                  say('Nobody is waiting for a text any more.');
+                } else if (!await openMessages(texts.phones, texts.message)) {
+                  say('Couldn\'t open Messages on this device.');
+                }
+              } on RuleError catch (e) {
+                say(e.message);
+              }
+            },
+            onDone: () => repo.dismissDeviceTexts(o.id),
+          ),
         // The host's list of people asking to join (F9).
         if (isHost && !o.cancelled && o.requestedIds.isNotEmpty) ...[
           Text('Asking to join · ${o.requestedIds.length}',
@@ -294,6 +318,64 @@ class _OutingDetailScreenState extends State<OutingDetailScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Offers to open Messages with the invitation and the people who asked to
+/// be texted (free-mode texting, F12).
+class _SendTextsCard extends StatelessWidget {
+  const _SendTextsCard({
+    required this.count,
+    required this.onOpen,
+    required this.onDone,
+  });
+
+  final int count;
+  final VoidCallback onOpen;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            count == 1
+                ? '1 person asked to be texted'
+                : '$count people asked to be texted',
+            style: AppText.section,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'TagAlong can\'t send texts itself yet, but your phone can. '
+            'Messages opens with the invitation and their numbers filled '
+            'in, and you tap Send.',
+            style: AppText.caption,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton.smallPrimary('Open Messages',
+                    expand: true, onPressed: onOpen),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: AppButton.smallSecondary('Done',
+                    expand: true, onPressed: onDone),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

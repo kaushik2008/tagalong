@@ -322,6 +322,9 @@ class Repo extends ChangeNotifier {
     if (userId == null) {
       _stopPolling();
       _debounce?.cancel();
+      // Other people's phone numbers don't outlive the session.
+      _textsWaiting.clear();
+      _claimedTexts.clear();
       _stats.clear();
       final wasSignedIn = _signedIn;
       _signedIn = false;
@@ -651,6 +654,43 @@ class Repo extends ChangeNotifier {
       return;
     }
     reports.add('${outingId ?? userId}: $reason');
+  }
+
+  // ---- Free-mode texting (F12) --------------------------------------------
+  // With no texting account on the server, people who chose text messages
+  // are texted from the host's own phone instead. Kept for this visit only.
+
+  final Map<String, int> _textsWaiting = {};
+  final Map<String, DeviceTexts> _claimedTexts = {};
+
+  /// Sends the alerts for a new outing and notes any texts left for the
+  /// host's phone.
+  Future<void> _alert(Backend b, String outingId) async {
+    final waiting = await b.notifyOuting(outingId);
+    if (waiting > 0 && _signedIn) {
+      _textsWaiting[outingId] = waiting;
+      notifyListeners();
+    }
+  }
+
+  /// How many invited people are waiting for a text that only your phone
+  /// can send. The outing page offers to open Messages while this isn't 0.
+  int textsWaitingFor(String outingId) => _textsWaiting[outingId] ?? 0;
+
+  /// The invitation and the numbers to send it to. The server hands the
+  /// numbers out once, so they are remembered here in case Messages has to
+  /// be opened a second time.
+  Future<DeviceTexts> claimDeviceTexts(String outingId) async {
+    final b = _backend;
+    if (b == null) return const DeviceTexts(message: '', phones: []);
+    return _claimedTexts[outingId] ??= await b.claimDeviceTexts(outingId);
+  }
+
+  /// The host is done with the "send texts" card.
+  void dismissDeviceTexts(String outingId) {
+    _textsWaiting.remove(outingId);
+    _claimedTexts.remove(outingId);
+    notifyListeners();
   }
 
   // ---- Places (F2) --------------------------------------------------------
@@ -1046,7 +1086,7 @@ class Repo extends ChangeNotifier {
       final id = await _send((b) => b.createOuting(draft));
       created = outing(id) ??
           (throw RuleError('Posted, but it hasn\'t loaded yet.'));
-      unawaited(b.notifyOuting(id));
+      unawaited(_alert(b, id));
     } else {
       created = createOutingAs(meId, draft);
     }

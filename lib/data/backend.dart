@@ -40,6 +40,14 @@ class FeedQuery {
   }
 }
 
+/// Invitations for the host's own phone to send (free-mode texting, F12):
+/// the text, and the numbers of the people who chose text messages.
+class DeviceTexts {
+  const DeviceTexts({required this.message, required this.phones});
+  final String message;
+  final List<String> phones;
+}
+
 /// What the app needs from a server. [SupabaseBackend] is the real one;
 /// tests use a fake. Every method throws a RuleError with a sentence the app
 /// can show when the server says no or can't be reached.
@@ -109,8 +117,15 @@ abstract class Backend {
   Future<void> respondJoinRequest(String outingId, String userId,
       {required bool accept});
 
-  /// Alerts everyone the outing was shared with. Best effort.
-  Future<void> notifyOuting(String id);
+  /// Alerts everyone the outing was shared with. Best effort. Returns how
+  /// many of them chose text messages that the server could not send
+  /// because it has no texting account: the host's phone can send those
+  /// (see [claimDeviceTexts]). 0 when there are none, or it didn't run.
+  Future<int> notifyOuting(String id);
+
+  /// claim_device_sms_targets(): the invitation and the phone numbers still
+  /// waiting for it. Host only. Each number is handed out once.
+  Future<DeviceTexts> claimDeviceTexts(String outingId);
 
   // ---- Places ------------------------------------------------------------
 

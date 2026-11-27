@@ -286,8 +286,25 @@ class FakeBackend implements Backend {
     }
   }
 
+  /// How many texts notify-outing leaves for the host's phone (free mode).
+  int deviceTextsWaiting = 0;
+
   @override
-  Future<void> notifyOuting(String id) async => _did('notify-outing $id');
+  Future<int> notifyOuting(String id) async {
+    _did('notify-outing $id');
+    return deviceTextsWaiting;
+  }
+
+  @override
+  Future<DeviceTexts> claimDeviceTexts(String outingId) async {
+    _did('claim_device_sms_targets $outingId');
+    final waiting = deviceTextsWaiting;
+    deviceTextsWaiting = 0; // handed out once
+    return DeviceTexts(
+      message: 'Maya invited you: Quiet study table. Reply STOP to opt out.',
+      phones: [for (var i = 1; i <= waiting; i++) '+1510555010$i'],
+    );
+  }
 
   /// What place search answers. Null is "not set up on the server".
   List<Place>? placeAnswer;

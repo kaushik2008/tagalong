@@ -1,8 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart' show MaterialApp;
 import 'package:tagalong_app/data/repo.dart';
+import 'package:tagalong_app/data/repo_scope.dart';
 import 'package:tagalong_app/main.dart';
+import 'package:tagalong_app/models/category.dart';
+import 'package:tagalong_app/models/outing.dart';
+import 'package:tagalong_app/screens/outing_detail.dart';
 
 import 'fake_backend.dart';
 
@@ -110,6 +115,53 @@ void main() {
       await tester.tap(find.text('Withdraw request'));
       await tester.pumpAndSettle();
       expect(find.text('Ask to join'), findsOneWidget);
+    });
+  });
+
+  group("texting from the host's phone", () {
+    testWidgets('the outing page offers to open Messages', (tester) async {
+      // A tall phone, so the whole outing page fits without scrolling.
+      tester.view.physicalSize = const Size(600, 1500);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      // The server has no texting account and two invited people chose texts.
+      final fake = FakeBackend()..deviceTextsWaiting = 2;
+      final repo = Repo(clock: () => fixtureNow, backend: fake);
+      fake.userSignsIn();
+      await tester.pump();
+      final created = await repo.createOuting(OutingDraft()
+        ..what = 'Quiet study table'
+        ..category = Category.study
+        ..placeName = 'Moffitt Library'
+        ..startsAt = fixtureNow.add(const Duration(hours: 5)));
+      await tester.pump();
+
+      await tester.pumpWidget(RepoScope(
+        repo: repo,
+        child: MaterialApp(home: OutingDetailScreen(outingId: created.id)),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('2 people asked to be texted'), findsOneWidget);
+
+      await tester.tap(find.text('Open Messages'));
+      await tester.pump();
+      // Opening Messages asks the phone itself, outside the test's clock.
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pumpAndSettle();
+      expect(fake.calls, contains('claim_device_sms_targets ${created.id}'));
+      // A test has no Messages app. The host is told and the card stays.
+      expect(find.text("Couldn't open Messages on this device."),
+          findsOneWidget);
+      expect(find.text('2 people asked to be texted'), findsOneWidget);
+
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 people asked to be texted'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      repo.dispose();
     });
   });
 

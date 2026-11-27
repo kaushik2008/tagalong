@@ -1,6 +1,7 @@
 // The app running against a server. A fake stands in for Supabase and
 // serves rows captured from the real database schema (see fake_backend.dart),
 // so this checks the loading code and how the Repo keeps its copy in step.
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tagalong_app/data/places.dart';
 import 'package:tagalong_app/data/repo.dart';
@@ -9,6 +10,7 @@ import 'package:tagalong_app/models/app_notification.dart';
 import 'package:tagalong_app/models/category.dart';
 import 'package:tagalong_app/models/outing.dart';
 import 'package:tagalong_app/services/location.dart';
+import 'package:tagalong_app/services/texting.dart';
 
 import 'fake_backend.dart';
 
@@ -383,6 +385,48 @@ void main() {
       final (repo, fake) = await _signedIn();
       await repo.signOut();
       expect(fake.calls, ['set_push_token null', 'signOut']);
+    });
+  });
+
+  group('texting from the host\'s phone', () {
+    test('texts the server could not send are offered to the host once',
+        () async {
+      final (repo, fake) = await _signedIn();
+      fake.deviceTextsWaiting = 2;
+      final created = await repo.createOuting(OutingDraft()
+        ..what = 'Quiet study table'
+        ..category = Category.study
+        ..placeName = 'Moffitt Library'
+        ..startsAt = fixtureNow.add(const Duration(hours: 5)));
+      await pumpEventQueue();
+      expect(repo.textsWaitingFor(created.id), 2);
+
+      final texts = await repo.claimDeviceTexts(created.id);
+      expect(texts.phones, ['+15105550101', '+15105550102']);
+      expect(texts.message, contains('Reply STOP'));
+      // Opening Messages a second time doesn't go back to the server, which
+      // would have nothing left to hand out.
+      expect((await repo.claimDeviceTexts(created.id)).phones.length, 2);
+      expect(
+          fake.calls.where((c) => c.startsWith('claim_device_sms_targets')),
+          hasLength(1));
+
+      repo.dismissDeviceTexts(created.id);
+      expect(repo.textsWaitingFor(created.id), 0);
+    });
+
+    test('the link fills in everyone and the text', () {
+      const phones = ['+15105550101', '+15105550102'];
+      expect(
+        smsLink(phones, 'Boba run, tonight 8:00 PM',
+                platform: TargetPlatform.android)
+            .toString(),
+        'sms:+15105550101,+15105550102?body=Boba%20run%2C%20tonight%208%3A00%20PM',
+      );
+      expect(
+        smsLink(phones, 'Hi', platform: TargetPlatform.iOS).toString(),
+        'sms:/open?addresses=+15105550101,+15105550102&body=Hi',
+      );
     });
   });
 
