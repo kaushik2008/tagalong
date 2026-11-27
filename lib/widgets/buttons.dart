@@ -14,14 +14,19 @@ enum _Kind { primary, secondary, danger, smallPrimary, smallSecondary }
 /// Use one gold primary button per screen.
 class AppButton extends StatelessWidget {
   const AppButton.primary(this.label, {super.key, this.onPressed, this.expand = true})
-      : _kind = _Kind.primary;
+      : _kind = _Kind.primary,
+        tall = false;
   const AppButton.secondary(this.label, {super.key, this.onPressed, this.expand = true})
-      : _kind = _Kind.secondary;
+      : _kind = _Kind.secondary,
+        tall = false;
   const AppButton.danger(this.label, {super.key, this.onPressed, this.expand = true})
-      : _kind = _Kind.danger;
-  const AppButton.smallPrimary(this.label, {super.key, this.onPressed, this.expand = false})
+      : _kind = _Kind.danger,
+        tall = false;
+  const AppButton.smallPrimary(this.label,
+      {super.key, this.onPressed, this.expand = false, this.tall = false})
       : _kind = _Kind.smallPrimary;
-  const AppButton.smallSecondary(this.label, {super.key, this.onPressed, this.expand = false})
+  const AppButton.smallSecondary(this.label,
+      {super.key, this.onPressed, this.expand = false, this.tall = false})
       : _kind = _Kind.smallSecondary;
 
   final String label;
@@ -31,6 +36,10 @@ class AppButton extends StatelessWidget {
 
   /// Fill the available width.
   final bool expand;
+
+  /// A small button made 44 px tall, the least a finger needs. (The big
+  /// buttons are taller than that already.)
+  final bool tall;
   final _Kind _kind;
 
   @override
@@ -53,17 +62,25 @@ class AppButton extends StatelessWidget {
         padding: small
             ? const EdgeInsets.symmetric(horizontal: 14, vertical: 8)
             : const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        child: Text(
-          AppText.caps(label),
-          semanticsLabel: label,
-          maxLines: 1,
-          textAlign: TextAlign.center,
-          overflow: TextOverflow.ellipsis,
-          style: (small ? AppText.chip : AppText.button).copyWith(color: ink),
+        child: _tallEnough(
+          Text(
+            AppText.caps(label),
+            semanticsLabel: label,
+            maxLines: 1,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: (small ? AppText.chip : AppText.button).copyWith(color: ink),
+          ),
         ),
       ),
     );
   }
+
+  /// With [tall], the label sits in the middle of a 24 px line: with the
+  /// button's 8 px padding and 2 px border above and below, 44 px in all.
+  Widget _tallEnough(Widget text) => !tall
+      ? text
+      : SizedBox(height: 24, child: Center(widthFactor: 1, child: text));
 }
 
 /// A square button holding just an icon (the map and bell on the feed).

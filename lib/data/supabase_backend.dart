@@ -487,6 +487,28 @@ class SupabaseBackend implements Backend {
   // ---- Friends and safety -------------------------------------------------
 
   @override
+  Future<List<FriendsOutingRow>> friendsOutings({int limit = 3}) =>
+      _guard(() async {
+        final rows = await _client
+            .rpc('friends_outings', params: {'p_limit': limit}) as List;
+        return [
+          for (final row in rows.cast<Map<String, dynamic>>())
+            FriendsOutingRow.fromRow(row),
+        ];
+      });
+
+  @override
+  Future<List<SuggestionRow>> peopleYouMayKnow({int limit = 3}) =>
+      _guard(() async {
+        final rows = await _client
+            .rpc('people_you_may_know', params: {'p_limit': limit}) as List;
+        return [
+          for (final row in rows.cast<Map<String, dynamic>>())
+            SuggestionRow.fromRow(row),
+        ];
+      });
+
+  @override
   Future<void> sendFriendRequest(String userId) => _guard(() =>
       _client.rpc('send_friend_request', params: {'p_user_id': userId}));
 

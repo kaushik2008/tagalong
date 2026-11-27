@@ -1085,4 +1085,156 @@ begin
   perform tests.act_as_owner();
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- 11. The Friends page: requests waiting, friends' outings, people to add
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_ids uuid[];
+  v_row record;
+  v_floor public.groups;
+  v_chess public.groups;
+begin
+  perform tests.act_as_owner();
+  perform tests.sign_up(n)
+  from unnest(array['ana', 'bo', 'cy', 'di', 'ed', 'fay']) as n;
+
+  -- Ana, Bo and Cy are all friends with each other.
+  perform tests.act_as('ana');
+  perform public.send_friend_request(tests.id('bo'));
+  perform public.send_friend_request(tests.id('cy'));
+  perform tests.act_as('bo');
+  perform public.respond_friend_request(tests.id('ana'), true);
+  perform public.send_friend_request(tests.id('cy'));
+  perform tests.act_as('cy');
+  perform public.respond_friend_request(tests.id('ana'), true);
+  perform public.respond_friend_request(tests.id('bo'), true);
+
+  -- Requests waiting: the page lists the ones sent to you and the ones you
+  -- sent. Declining takes it off both lists.
+  perform tests.act_as('di');
+  perform public.send_friend_request(tests.id('ana'));
+  assert (select array_agg(addressee_id) from public.friendships
+          where requester_id = tests.id('di') and status = 'pending')
+         = array[tests.id('ana')], 'Di sees it as sent';
+  perform tests.act_as('ana');
+  assert (select array_agg(requester_id) from public.friendships
+          where addressee_id = tests.id('ana') and status = 'pending')
+         = array[tests.id('di')], 'Ana sees it as waiting for her';
+  perform public.respond_friend_request(tests.id('di'), false);
+  assert (select count(*) from public.friendships where status = 'pending') = 0;
+  perform tests.act_as('di');
+  assert (select count(*) from public.friendships) = 0, 'gone for Di too';
+
+  -- ---- friends_outings() ---------------------------------------------------
+  perform tests.act_as('ana');
+  assert (select count(*) from public.friends_outings()) = 0, 'no plans yet';
+
+  perform tests.act_as('bo');
+  perform tests.post('bo hike', p_starts_in => '5 hours');
+  perform tests.post('bo dinner', p_is_public => false, p_friends => true,
+                     p_starts_in => '2 hours');
+  perform tests.post('bo tiny', p_is_public => false, p_friends => true,
+                     p_size => 2, p_hard_limit => true, p_starts_in => '3 hours');
+  perform tests.post('bo already on', p_is_public => false, p_friends => true,
+                     p_starts_in => '1 hour');
+  perform tests.act_as('di');
+  perform tests.post('di lunch', p_starts_in => '1 hour');
+  -- Cy joins Bo's dinner, and the tiny one, which is then full.
+  perform tests.act_as('cy');
+  perform public.join_outing(tests.made('bo dinner'));
+  perform public.join_outing(tests.made('bo tiny'));
+  perform tests.act_as_owner();
+  update public.outings set starts_at = now() - interval '1 minute'
+  where id = tests.made('bo already on');
+
+  perform tests.act_as('ana');
+  select array_agg(f.outing_id order by f.n) into v_ids
+  from public.friends_outings() with ordinality
+       as f (outing_id, friend_ids, going_count, n);
+  assert v_ids = array[tests.made('bo dinner'), tests.made('bo hike')],
+    'soonest first; not a stranger''s, not a full one, not one that has started';
+  select * into v_row from public.friends_outings() f
+  where f.outing_id = tests.made('bo dinner');
+  assert v_row.friend_ids = array[tests.id('bo'), tests.id('cy')],
+    'which friends are going, the host first';
+  assert v_row.going_count = 2;
+  assert (select count(*) from public.friends_outings(1)) = 1, 'at most as many as asked';
+
+  -- Ed is Cy's friend but not Bo's, so he can't see Bo's friends-only
+  -- outings, and they are never offered to him.
+  perform tests.act_as('ed');
+  perform public.send_friend_request(tests.id('cy'));
+  perform tests.act_as('cy');
+  perform public.respond_friend_request(tests.id('ed'), true);
+  perform tests.act_as('ed');
+  assert (select count(*) from public.friends_outings()) = 0,
+    'an outing you can''t see is never listed';
+
+  -- Once Ana has asked to join, or is going, it leaves her list.
+  perform tests.act_as('ana');
+  assert public.join_outing(tests.made('bo hike')) = 'requested';
+  assert public.join_outing(tests.made('bo dinner')) = 'joined';
+  assert (select count(*) from public.friends_outings()) = 0;
+
+  -- ---- people_you_may_know() -----------------------------------------------
+  -- Ana is going to Bo's dinner with Bo and Cy. Both are friends already.
+  assert (select count(*) from public.people_you_may_know()) = 0,
+    'friends are never suggested';
+
+  v_floor := public.create_group('Floor 4');
+  v_chess := public.create_group('Chess club');
+  perform tests.post('ana picnic', p_starts_in => '4 hours');
+  perform tests.act_as('di');
+  perform public.join_group(v_floor.invite_code);
+  perform public.join_group(v_chess.invite_code);
+  perform tests.act_as('ed');
+  perform public.join_group(v_floor.invite_code);
+  perform tests.act_as('bo');
+  perform public.join_group(v_floor.invite_code);
+  -- Fay shares no group with Ana, but is going to her picnic.
+  perform tests.act_as('fay');
+  perform public.join_outing(tests.made('ana picnic'));
+  perform tests.act_as('ana');
+  perform public.respond_join_request(tests.made('ana picnic'), tests.id('fay'), true);
+
+  select array_agg(p.user_id order by p.n) into v_ids
+  from public.people_you_may_know() with ordinality
+       as p (user_id, shared_groups, group_name, outing_what, n);
+  assert v_ids = array[tests.id('di'), tests.id('ed'), tests.id('fay')],
+    'most groups in common first, then a shared outing; never Bo, a friend';
+  select * into v_row from public.people_you_may_know() p
+  where p.user_id = tests.id('di');
+  assert v_row.shared_groups = 2 and v_row.outing_what is null;
+  select * into v_row from public.people_you_may_know() p
+  where p.user_id = tests.id('ed');
+  assert v_row.shared_groups = 1 and v_row.group_name = 'Floor 4';
+  select * into v_row from public.people_you_may_know() p
+  where p.user_id = tests.id('fay');
+  assert v_row.shared_groups = 0 and v_row.outing_what = 'ana picnic';
+  assert (select count(*) from public.people_you_may_know(2)) = 2;
+
+  -- A request waiting in either direction takes someone off the list, and
+  -- so does a block, on both sides.
+  perform public.send_friend_request(tests.id('di'));
+  perform tests.act_as('ed');
+  perform public.send_friend_request(tests.id('ana'));
+  perform tests.act_as('ana');
+  perform public.block_user(tests.id('fay'));
+  assert (select count(*) from public.people_you_may_know()) = 0;
+  perform tests.act_as('fay');
+  assert (select count(*) from public.people_you_may_know() p
+          where p.user_id = tests.id('ana')) = 0, 'nor is Ana suggested to Fay';
+
+  -- Signed-out visitors can call neither.
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('role', 'anon', true);
+  perform tests.fails(
+    $q$ select * from public.friends_outings() $q$, '%permission denied%');
+  perform tests.fails(
+    $q$ select * from public.people_you_may_know() $q$, '%permission denied%');
+
+  perform tests.act_as_owner();
+end $$;
+
 rollback;

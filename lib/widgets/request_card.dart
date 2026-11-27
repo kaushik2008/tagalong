@@ -16,12 +16,16 @@ class RequestCard extends StatelessWidget {
     required this.subtitle,
     required this.onAccept,
     required this.onDecline,
+    this.tallButtons = false,
   });
 
   final Person person;
   final String subtitle;
   final VoidCallback onAccept;
   final VoidCallback onDecline;
+
+  /// Accept and Decline at a full 44 px tall (see [AppButton.tall]).
+  final bool tallButtons;
 
   @override
   Widget build(BuildContext context) {
@@ -56,12 +60,12 @@ class RequestCard extends StatelessWidget {
             children: [
               Expanded(
                 child: AppButton.smallPrimary('Accept',
-                    expand: true, onPressed: onAccept),
+                    expand: true, tall: tallButtons, onPressed: onAccept),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: AppButton.smallSecondary('Decline',
-                    expand: true, onPressed: onDecline),
+                    expand: true, tall: tallButtons, onPressed: onDecline),
               ),
             ],
           ),

@@ -149,6 +149,8 @@ Every call is in `lib/data/supabase_backend.dart`.
 | Edit name, year, major, social handles | an update on the `profiles` view (`socials` is one object, e.g. `{"instagram": "maya.r"}`) | F7 |
 | Add, change or remove a profile photo | an upload to the `avatars` Storage bucket (own folder only), then `photo_path` on the `profiles` view | F7 |
 | Profile counts | `profile_stats` | F7, F10 |
+| The Friends page: outings a friend is going to and you aren't | `friends_outings` (upcoming, with room, soonest first, 3 at most) | F10 |
+| The Friends page: students you might add | `people_you_may_know` (groups in common first, then a shared upcoming outing; never friends, pending requests or blocks) | F10 |
 | Choose app, text or call | `set_notify_channel`, the `verify-phone` Edge Function | F11 |
 | Groups | `create_group`, `join_group`, `reset_invite_code`, `remove_group_member` | F6 |
 | Friends | `send_friend_request`, `respond_friend_request`, `remove_friend` | F10 |

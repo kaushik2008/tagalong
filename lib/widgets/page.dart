@@ -34,6 +34,7 @@ class AppPage extends StatelessWidget {
     this.asideFirst = false,
     this.mainFlex = 3,
     this.asideFlex = 2,
+    this.maxWidth = maxWideWidth,
   });
 
   final List<Widget> children;
@@ -48,6 +49,9 @@ class AppPage extends StatelessWidget {
   /// Wide only: how the width is shared between the two columns.
   final int mainFlex;
   final int asideFlex;
+
+  /// Wide only: as wide as the page's content gets.
+  final double maxWidth;
 
   /// As wide as a page's content gets, so lines stay readable on very large
   /// monitors. Laptop screens are narrower than this and are filled.
@@ -125,7 +129,7 @@ class AppPage extends StatelessWidget {
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: maxWideWidth),
+              constraints: BoxConstraints(maxWidth: maxWidth),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

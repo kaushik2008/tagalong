@@ -32,6 +32,14 @@ class FeedFilters extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// "See all friends' outings" on the Friends page: the feed on [value]
+  /// with "Friends going" on.
+  void showFriendsGoing(FeedTab value) {
+    tab = value;
+    friendsGoing = true;
+    notifyListeners();
+  }
+
   void toggleSort() {
     sort = sort == FeedSort.soonest ? FeedSort.nearest : FeedSort.soonest;
     notifyListeners();

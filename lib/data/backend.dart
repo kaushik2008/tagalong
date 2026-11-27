@@ -50,6 +50,65 @@ class DeviceTexts {
   final List<String> phones;
 }
 
+/// One row of friends_outings(): an upcoming outing a friend is going to
+/// and you aren't.
+class FriendsOutingRow {
+  const FriendsOutingRow({
+    required this.outingId,
+    required this.friendIds,
+    required this.goingCount,
+  });
+
+  factory FriendsOutingRow.fromRow(Map<String, dynamic> row) =>
+      FriendsOutingRow(
+        outingId: row['outing_id'] as String,
+        friendIds: [...((row['friend_ids'] as List?) ?? const []).cast<String>()],
+        goingCount: (row['going_count'] as num?)?.toInt() ?? 0,
+      );
+
+  final String outingId;
+
+  /// The friends who are going: the host first if they are one, then in the
+  /// order they joined.
+  final List<String> friendIds;
+  final int goingCount;
+}
+
+/// One row of people_you_may_know(): a student you might add, and what you
+/// have in common.
+class SuggestionRow {
+  const SuggestionRow({
+    required this.userId,
+    this.sharedGroups = 0,
+    this.groupName,
+    this.outingWhat,
+  });
+
+  factory SuggestionRow.fromRow(Map<String, dynamic> row) => SuggestionRow(
+        userId: row['user_id'] as String,
+        sharedGroups: (row['shared_groups'] as num?)?.toInt() ?? 0,
+        groupName: row['group_name'] as String?,
+        outingWhat: row['outing_what'] as String?,
+      );
+
+  final String userId;
+
+  /// How many groups you are both in, and the name of one of them.
+  final int sharedGroups;
+  final String? groupName;
+
+  /// An upcoming outing you are both going to, if any.
+  final String? outingWhat;
+
+  /// The line under their name: "In 2 of your groups", "In Unit 2, Floor 4",
+  /// "Also going to Boba run". Groups come first, as in the ranking.
+  String get reason => switch (sharedGroups) {
+        > 1 => 'In $sharedGroups of your groups',
+        1 => 'In ${groupName ?? 'one of your groups'}',
+        _ => 'Also going to ${outingWhat ?? 'an outing with you'}',
+      };
+}
+
 /// What the app needs from a server. [SupabaseBackend] is the real one;
 /// tests use a fake. Every method throws a RuleError with a sentence the app
 /// can show when the server says no or can't be reached.
@@ -171,6 +230,15 @@ abstract class Backend {
   Future<void> removeGroupMember(String groupId, String userId);
 
   // ---- Friends and safety -------------------------------------------------
+
+  /// friends_outings(): the next few outings a friend is going to and you
+  /// aren't, soonest first. Chosen, ordered and cut off by the database.
+  Future<List<FriendsOutingRow>> friendsOutings({int limit = 3});
+
+  /// people_you_may_know(): students who share a group or an upcoming
+  /// outing with you, aren't your friends and have no request waiting with
+  /// you either way. Ranked by the database.
+  Future<List<SuggestionRow>> peopleYouMayKnow({int limit = 3});
 
   Future<void> sendFriendRequest(String userId);
   Future<void> respondFriendRequest(String userId, {required bool accept});

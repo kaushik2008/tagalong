@@ -9,6 +9,7 @@ import 'package:tagalong_app/data/seed.dart';
 import 'package:tagalong_app/models/app_notification.dart';
 import 'package:tagalong_app/models/category.dart';
 import 'package:tagalong_app/models/outing.dart';
+import 'package:tagalong_app/models/person.dart';
 import 'package:tagalong_app/models/social.dart';
 import 'package:tagalong_app/services/location.dart';
 import 'package:tagalong_app/util/format.dart';
@@ -691,6 +692,101 @@ void main() {
       expect(group.hasMember(demoUserId), isTrue);
       await expectLater(repo.resetInviteCode(group.id), _refused);
       await expectLater(repo.joinGroup('NOPE00'), _refused);
+    });
+  });
+
+  group('the Friends page', () {
+    test('lists the next outings a friend is going to and you are not',
+        () async {
+      final repo = _repo();
+      final list = repo.friendsOutings;
+      expect(list, hasLength(3), reason: 'at most three');
+      for (final item in list) {
+        final o = item.outing;
+        expect(o.startsAt.isAfter(_noon), isTrue);
+        expect(o.memberIds, isNot(contains(repo.meId)));
+        expect(item.friends, isNotEmpty);
+        expect(item.friends.every((p) => repo.areFriends(repo.meId, p.id)),
+            isTrue);
+        expect(o.isFull, isFalse, reason: 'nothing to tap on a full one');
+      }
+      final times = [for (final item in list) item.outing.startsAt];
+      expect(times, [...times]..sort(), reason: 'soonest first');
+
+      // Tagging along takes it off the list, and the next one moves up.
+      final first = list.first.outing;
+      await repo.joinOuting(first.id);
+      expect(repo.friendsOutings.map((i) => i.outing), isNot(contains(first)));
+      expect(repo.friendsOutings, hasLength(3));
+    });
+
+    test('names the friends: one, two, then "+2"', () {
+      final outing = _repo().outings.first;
+      Person named(String name) => Person(id: name, name: '$name Example');
+      String names(List<String> who) =>
+          FriendsOuting(outing: outing, friends: who.map(named).toList()).names;
+      expect(names(['Maya']), 'Maya');
+      expect(names(['Maya', 'Devin']), 'Maya, Devin');
+      expect(names(['Maya', 'Devin', 'Sam']), 'Maya +2');
+      expect(names(['Maya', 'Devin', 'Sam', 'Zoe']), 'Maya +3');
+    });
+
+    test('suggests people by what you share, most first', () async {
+      final repo = _repo();
+      final suggested = repo.suggestions;
+      // Liam is in two of the demo student's groups; Maya is in one and is
+      // going to the boba run with them; Aisha is in one.
+      expect(suggested.map((s) => s.person.id), ['liam', 'maya', 'aisha']);
+      expect(suggested[0].reason, 'In 2 of your groups');
+      expect(suggested[1].reason, 'In Unit 2, Floor 4');
+      for (final s in suggested) {
+        expect(repo.friendStatus(s.person.id), FriendStatus.none,
+            reason: 'never a friend or anyone with a request waiting');
+      }
+
+      // Sending a request takes them off the list; so does blocking.
+      await repo.sendFriendRequest('liam');
+      expect(repo.suggestions.map((s) => s.person.id),
+          ['maya', 'aisha', 'tessa']);
+      await repo.blockUser('maya');
+      expect(repo.suggestions.map((s) => s.person.id), ['aisha', 'tessa']);
+    });
+
+    test('someone you only share an outing with says which', () async {
+      final repo = _repo();
+      repo.addPerson(Person(id: 'kim', name: 'Kim Novak'));
+      final mine = repo.hostedBy(repo.meId).first;
+      mine.memberIds.add('kim');
+      final kim =
+          repo.suggestions.where((s) => s.person.id == 'kim').firstOrNull;
+      // Three people share a group with the demo student, so Kim is fourth
+      // and off the list of three, until two of them are added.
+      expect(kim, isNull);
+      await repo.sendFriendRequest('liam');
+      await repo.sendFriendRequest('maya');
+      await repo.sendFriendRequest('aisha');
+      await repo.sendFriendRequest('tessa');
+      expect(repo.suggestions.single.person.id, 'kim');
+      expect(repo.suggestions.single.reason, 'Also going to ${mine.what}');
+    });
+
+    test('says what a friend is up to, and what a requester has in common',
+        () {
+      final repo = _repo();
+      // Jordan is going to the demo student's boba run tonight.
+      expect(repo.friendStatusLine('jordan'), 'Going to Boba run on Telegraph');
+      repo.addPerson(Person(id: 'quiet', name: 'Quiet Friend'));
+      repo.addFriendship(repo.meId, 'quiet');
+      expect(repo.friendStatusLine('quiet'), 'No plans yet');
+
+      // Alex is friends with three of the demo student's friends and in
+      // two of their groups.
+      expect(repo.requestContext('alex'),
+          '3 mutual friends · Unit 2, Floor 4');
+      // Nothing in common: who they are instead.
+      repo.addPerson(Person(
+          id: 'new', name: 'New Person', year: '1st year', major: 'Math'));
+      expect(repo.requestContext('new'), '1st year · Math');
     });
   });
 

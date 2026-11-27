@@ -20,6 +20,33 @@ import 'snapshot.dart';
 
 export 'rule_error.dart';
 
+/// One card under "Your friends are going to…": an outing you could tag
+/// along on, and which of your friends are going (the host first).
+class FriendsOuting {
+  const FriendsOuting({required this.outing, required this.friends});
+
+  final Outing outing;
+  final List<Person> friends;
+
+  /// "Maya", "Maya, Devin", or "Maya +2" for three or more.
+  String get names => switch (friends) {
+        [] => '',
+        [final one] => one.firstName,
+        [final one, final two] => '${one.firstName}, ${two.firstName}',
+        [final one, ...final rest] => '${one.firstName} +${rest.length}',
+      };
+}
+
+/// One row under "People you may know".
+class Suggestion {
+  const Suggestion({required this.person, required this.reason});
+
+  final Person person;
+
+  /// "In 2 of your groups", "In Unit 2, Floor 4", "Also going to Boba run".
+  final String reason;
+}
+
 /// What a time chip means at this moment, as a window: outings starting at
 /// or after `from` and before `to`. Demo mode filters with it directly;
 /// connected mode sends it to feed_outings(), so both agree.
@@ -402,6 +429,9 @@ class Repo extends ChangeNotifier {
       _textsWaiting.clear();
       _claimedTexts.clear();
       _stats.clear();
+      _friendsOutingRows = null;
+      _suggestionRows = null;
+      _friendsListsStale = true;
       final wasSignedIn = _signedIn;
       _signedIn = false;
       loading = false;
@@ -469,8 +499,10 @@ class Repo extends ChangeNotifier {
     phone = s.phone;
     phoneVerified = s.phoneVerified;
     // The data changed, so the feed's last answer is out of date. The next
-    // time a screen asks for the feed, the server is asked again.
+    // time a screen asks for the feed, the server is asked again. The same
+    // goes for the Friends page's two lists.
     _feedKey = null;
+    _friendsListsStale = true;
 
     // "3 mutual friends" under each request needs the server's count.
     for (final id in {...s.incomingRequestIds, ...s.sentRequestIds}) {
@@ -546,11 +578,37 @@ class Repo extends ChangeNotifier {
   /// result.
   Future<T> _send<T>(Future<T> Function(Backend b) change) async {
     final result = await change(_backend!);
+    await _reloadAfterChange();
+    return result;
+  }
+
+  Future<void> _reloadAfterChange() async {
     await refresh();
     for (final id in _stats.keys.toList()) {
       unawaited(loadStats(id));
     }
-    return result;
+  }
+
+  /// Like [_send], for a tap that should show its result at once (accept,
+  /// decline, add a friend, tag along): [apply] changes the app's own copy
+  /// straight away, then the server is told. If it says no, or can't be
+  /// reached, [undo] puts things back and the reason goes on to the screen.
+  Future<void> _sendShowingAtOnce({
+    required void Function() apply,
+    required void Function() undo,
+    required Future<void> Function(Backend b) send,
+  }) async {
+    apply();
+    notifyListeners();
+    try {
+      await send(_backend!);
+    } on RuleError {
+      undo();
+      notifyListeners();
+      rethrow;
+    }
+    // Then the server's version replaces the guess, as after any change.
+    await _reloadAfterChange();
   }
 
   /// profile_stats(): asks the server for a person's hosted, joined, friend
@@ -624,6 +682,190 @@ class Repo extends ChangeNotifier {
       ..sort((a, b) => a.name.compareTo(b.name));
   }
 
+  // ---- The Friends page ---------------------------------------------------
+
+  List<FriendsOutingRow>? _friendsOutingRows;
+  List<SuggestionRow>? _suggestionRows;
+  bool _friendsListsStale = true;
+  bool _askingForFriendsLists = false;
+
+  /// How many outings and people the Friends page's two lists hold.
+  static const friendsListLength = 3;
+
+  /// Asks the server for the two lists when the data has changed since the
+  /// last answer. Called from the getters below, so only a screen that
+  /// shows them causes the questions.
+  void _askForFriendsLists() {
+    final b = _backend;
+    if (b == null || !_signedIn) return;
+    if (!_friendsListsStale || _askingForFriendsLists) return;
+    _friendsListsStale = false;
+    _askingForFriendsLists = true;
+    unawaited(() async {
+      try {
+        final answers = await Future.wait<List<Object>>([
+          b.friendsOutings(limit: friendsListLength),
+          b.peopleYouMayKnow(limit: friendsListLength),
+        ]);
+        _friendsOutingRows = answers[0].cast<FriendsOutingRow>();
+        _suggestionRows = answers[1].cast<SuggestionRow>();
+        if (_signedIn) notifyListeners();
+      } on RuleError catch (e) {
+        // The lists stay as they were; the next reload asks again.
+        debugPrint('Could not load the Friends page lists: ${e.message}');
+      } finally {
+        _askingForFriendsLists = false;
+      }
+    }());
+  }
+
+  /// Something you could still tag along on: it hasn't started, has room,
+  /// and you aren't going or waiting for an answer.
+  bool _couldTagAlong(Outing o) =>
+      !o.cancelled &&
+      o.startsAt.isAfter(now) &&
+      !o.isFull &&
+      !o.memberIds.contains(meId) &&
+      !o.requestedIds.contains(meId);
+
+  /// "Your friends are going to…": the next few outings a friend is going
+  /// to and you aren't, soonest first.
+  ///
+  /// Connected: friends_outings() chooses and orders them. Each is then
+  /// checked against the app's own copy, so one you just tagged along on
+  /// leaves the list at once.
+  List<FriendsOuting> get friendsOutings {
+    final result = <FriendsOuting>[];
+    if (isDemo) {
+      final upcoming = outings.where((o) => canSee(o) && _couldTagAlong(o))
+          .toList()
+        ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+      for (final o in upcoming) {
+        final friends = [
+          for (final id in o.memberIds)
+            if (areFriends(meId, id)) person(id),
+        ];
+        if (friends.isNotEmpty) {
+          result.add(FriendsOuting(outing: o, friends: friends));
+        }
+      }
+    } else {
+      _askForFriendsLists();
+      for (final row in _friendsOutingRows ?? const <FriendsOutingRow>[]) {
+        final o = outing(row.outingId);
+        if (o == null || !_couldTagAlong(o)) continue;
+        final friends = [
+          for (final id in row.friendIds)
+            if (areFriends(meId, id)) person(id),
+        ];
+        if (friends.isNotEmpty) {
+          result.add(FriendsOuting(outing: o, friends: friends));
+        }
+      }
+    }
+    return result.take(friendsListLength).toList();
+  }
+
+  /// "People you may know": students who share a group or an upcoming
+  /// outing with you, most in common first. Never a friend, someone with a
+  /// request waiting either way, or someone blocked.
+  List<Suggestion> get suggestions {
+    final List<SuggestionRow> rows;
+    if (isDemo) {
+      rows = _localSuggestions();
+    } else {
+      _askForFriendsLists();
+      rows = _suggestionRows ?? const [];
+    }
+    return [
+      for (final row in rows)
+        // Checked again here, so someone you just added leaves at once.
+        if (people[row.userId] case final p?
+            when friendStatus(p.id) == FriendStatus.none &&
+                !blockedIds.contains(p.id))
+          Suggestion(person: p, reason: row.reason),
+    ].take(friendsListLength).toList();
+  }
+
+  /// Demo mode's people_you_may_know().
+  List<SuggestionRow> _localSuggestions() {
+    final mine = myGroups;
+    final goingTo = outings
+        .where((o) =>
+            !o.cancelled &&
+            o.startsAt.isAfter(now) &&
+            o.memberIds.contains(meId))
+        .toList()
+      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    final rows = <SuggestionRow>[];
+    for (final p in people.values) {
+      if (p.id == meId || friendStatus(p.id) != FriendStatus.none) continue;
+      if (blockedIds.contains(p.id)) continue;
+      final shared = [
+        for (final g in mine)
+          if (g.hasMember(p.id)) g.name,
+      ]..sort();
+      final together =
+          goingTo.where((o) => o.memberIds.contains(p.id)).firstOrNull;
+      if (shared.isEmpty && together == null) continue;
+      rows.add(SuggestionRow(
+        userId: p.id,
+        sharedGroups: shared.length,
+        groupName: shared.firstOrNull,
+        outingWhat: together?.what,
+      ));
+    }
+    int rank(SuggestionRow r) => r.outingWhat == null ? 1 : 0;
+    return rows
+      ..sort((a, b) {
+        if (a.sharedGroups != b.sharedGroups) {
+          return b.sharedGroups.compareTo(a.sharedGroups);
+        }
+        if (rank(a) != rank(b)) return rank(a).compareTo(rank(b));
+        return person(a.userId).name.compareTo(person(b.userId).name);
+      });
+  }
+
+  /// What a friend is up to, under their name on the Friends page: the next
+  /// outing they are going to (of the ones you can see), or "No plans yet".
+  String friendStatusLine(String id) {
+    final next = outings
+        .where((o) =>
+            !o.cancelled &&
+            o.startsAt.isAfter(now) &&
+            o.memberIds.contains(id) &&
+            canSee(o))
+        .toList()
+      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    return next.isEmpty ? 'No plans yet' : 'Going to ${next.first.what}';
+  }
+
+  /// Under someone who asked to be your friend: what you have in common
+  /// ("2 mutual friends · Unit 2, Floor 4"), or failing that, year and
+  /// major.
+  String requestContext(String id) {
+    final mutual = mutualFriendCount(id);
+    final shared = myGroups.where((g) => g.hasMember(id));
+    final together = outings
+        .where((o) =>
+            !o.cancelled &&
+            o.startsAt.isAfter(now) &&
+            o.memberIds.contains(id) &&
+            o.memberIds.contains(meId))
+        .toList()
+      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    final parts = [
+      if (mutual > 0) plural(mutual, 'mutual friend'),
+      if (shared.isNotEmpty)
+        shared.first.name
+      else if (together.isNotEmpty)
+        'Also going to ${together.first.what}',
+    ];
+    if (parts.isNotEmpty) return parts.join(' · ');
+    final p = person(id);
+    return p.yearAndMajor.isEmpty ? 'Berkeley student' : p.yearAndMajor;
+  }
+
   /// The grey line under a person's name in lists.
   String personSubtitle(String id) {
     final status = friendStatus(id);
@@ -651,7 +893,15 @@ class Repo extends ChangeNotifier {
   /// send_friend_request(). At most 20 pending sent requests.
   Future<void> sendFriendRequest(String id) async {
     if (!isDemo) {
-      await _send((b) => b.sendFriendRequest(id));
+      var added = false;
+      await _sendShowingAtOnce(
+        apply: () => added = friendStatus(id) == FriendStatus.none &&
+            _requests.add((meId, id)),
+        undo: () {
+          if (added) _requests.remove((meId, id));
+        },
+        send: (b) => b.sendFriendRequest(id),
+      );
       return;
     }
     if (friendStatus(id) != FriendStatus.none) return;
@@ -677,7 +927,22 @@ class Repo extends ChangeNotifier {
   Future<void> respondFriendRequest(String fromId,
       {required bool accept}) async {
     if (!isDemo) {
-      await _send((b) => b.respondFriendRequest(fromId, accept: accept));
+      var waiting = false;
+      await _sendShowingAtOnce(
+        apply: () {
+          waiting = _requests.remove((fromId, meId));
+          if (waiting && accept) addFriendship(meId, fromId);
+        },
+        undo: () {
+          if (!waiting) return;
+          _requests.add((fromId, meId));
+          if (accept) {
+            _friends[meId]?.remove(fromId);
+            _friends[fromId]?.remove(meId);
+          }
+        },
+        send: (b) => b.respondFriendRequest(fromId, accept: accept),
+      );
       return;
     }
     if (!_requests.remove((fromId, meId))) return;
@@ -1359,7 +1624,24 @@ class Repo extends ChangeNotifier {
   Future<void> joinOuting(String id) async {
     final b = _backend;
     if (b != null) {
-      await _send((b) => b.joinOuting(id));
+      // Shown at once as going, or as having asked when the host approves
+      // people first.
+      final o = outing(id);
+      final list = o == null
+          ? null
+          : (o.requiresApproval ? o.requestedIds : o.memberIds);
+      var added = false;
+      await _sendShowingAtOnce(
+        apply: () {
+          if (o == null || list == null) return;
+          added = !o.memberIds.contains(meId) && !list.contains(meId);
+          if (added) list.add(meId);
+        },
+        undo: () {
+          if (added) list?.remove(meId);
+        },
+        send: (b) => b.joinOuting(id),
+      );
       // It was a request: the host's phone is told. (The database has
       // already put it in their inbox.)
       if (outing(id)?.requestedIds.contains(meId) ?? false) {

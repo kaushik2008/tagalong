@@ -12,6 +12,7 @@ import 'package:tagalong_app/data/repo_scope.dart';
 import 'package:tagalong_app/main.dart';
 import 'package:tagalong_app/models/category.dart';
 import 'package:tagalong_app/models/outing.dart';
+import 'package:tagalong_app/models/person.dart';
 import 'package:tagalong_app/models/social.dart';
 import 'package:tagalong_app/screens/outing_detail.dart';
 import 'package:tagalong_app/screens/post_outing.dart';
@@ -490,6 +491,211 @@ void main() {
       expect(
           find.text('Fri, Nov 20 · 1:00 PM to Sun, Nov 22 · 5:00 PM'),
           findsOneWidget);
+    });
+  });
+
+  group('the Friends page', () {
+    Finder within(String key, Finder what) =>
+        find.descendant(of: find.byKey(ValueKey(key)), matching: what);
+
+    testWidgets('requests, friends, sent, friends\' outings and suggestions',
+        (tester) async {
+      // Tall, so the whole page is on screen.
+      tester.view.physicalSize = const Size(600, 5000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final repo = Repo()..signInAsDemoUser();
+      await tester.pumpWidget(TagAlongApp(repo: repo));
+      await tester.pumpAndSettle();
+      await tester.tap(label('Friends'));
+      await tester.pumpAndSettle();
+
+      // Requests, with what each person has in common with you.
+      expect(find.text('Requests (2)'), findsOneWidget);
+      expect(
+          within('request-alex',
+              find.text('3 mutual friends · Unit 2, Floor 4')),
+          findsOneWidget);
+
+      // Friends, each saying what they are up to.
+      expect(find.text('Your friends (6)'), findsOneWidget);
+      expect(within('friend-jordan', find.textContaining('Going to ')),
+          findsOneWidget);
+      expect(within('friend-jordan', label('View')), findsOneWidget);
+
+      // Sent is at the bottom and folded away until tapped.
+      expect(find.text('Sent (1)'), findsOneWidget);
+      expect(find.byKey(const ValueKey('sent-dev')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('sent-header')));
+      await tester.pumpAndSettle();
+      expect(within('sent-dev', label('Requested')), findsOneWidget);
+
+      // On a phone the second column sits under the first.
+      final panel = find.byKey(const ValueKey('friends-outings'));
+      expect(tester.getTopLeft(panel).dy,
+          greaterThan(tester.getTopLeft(find.text('Sent (1)')).dy));
+      expect(tester.getTopLeft(panel).dx,
+          tester.getTopLeft(find.text('Requests (2)')).dx);
+
+      // Accept one request and decline the other: both go at once.
+      await tester.tap(within('request-alex', label('Accept')));
+      await tester.pumpAndSettle();
+      expect(find.text('Requests (1)'), findsOneWidget);
+      expect(find.text('Your friends (7)'), findsOneWidget);
+      await tester.tap(within('request-sam', label('Decline')));
+      await tester.pumpAndSettle();
+      expect(find.text('Requests (0)'), findsOneWidget);
+      expect(find.text('No pending requests.'), findsOneWidget);
+      expect(repo.friendStatus('sam'), FriendStatus.none);
+
+      // Your friends are going to…: three outings, each with a button.
+      final going = repo.friendsOutings;
+      expect(going, hasLength(3));
+      for (final item in going) {
+        expect(find.byKey(ValueKey('tag-along-${item.outing.id}')),
+            findsOneWidget);
+      }
+      final first = going.first.outing;
+      await tester.tap(within(
+          'tag-along-${first.id}',
+          label(first.requiresApproval ? 'Ask to join' : 'Tag along')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('tag-along-${first.id}')), findsNothing);
+      expect([...first.memberIds, ...first.requestedIds], contains(repo.meId));
+
+      // People you may know: add one, and they move to Sent.
+      final suggested = repo.suggestions.first;
+      expect(within('people-you-may-know', find.text(suggested.person.name)),
+          findsOneWidget);
+      expect(within('people-you-may-know', find.text(suggested.reason)),
+          findsWidgets);
+      await tester.tap(find.byKey(ValueKey('add-${suggested.person.id}')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('add-${suggested.person.id}')), findsNothing);
+      expect(find.text('Sent (2)'), findsOneWidget);
+
+      // The link under the outings opens the feed with "Friends going" on.
+      await tester.tap(find.textContaining('See all friends'));
+      await tester.pumpAndSettle();
+      expect(find.text('What\'s happening'), findsOneWidget);
+      expect(
+        tester
+            .widget<Stamp>(find.descendant(
+              of: find.widgetWithText(PickChip, 'FRIENDS GOING'),
+              matching: find.byType(Stamp),
+            ))
+            .color,
+        AppColors.secondary,
+      );
+    });
+
+    testWidgets('with nothing to show, each section says so or steps aside',
+        (tester) async {
+      tester.view.physicalSize = const Size(600, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      // A new student: no friends, no requests, no groups.
+      final repo = Repo(seed: false)..signIn('new.student@berkeley.edu');
+      await repo.completeOnboarding(
+          name: 'New Student', year: '1st year', major: '');
+      await tester.pumpWidget(TagAlongApp(repo: repo));
+      await tester.pumpAndSettle();
+      await tester.tap(label('Friends'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Requests (0)'), findsOneWidget);
+      expect(find.text('No pending requests.'), findsOneWidget);
+      expect(find.text('Your friends (0)'), findsOneWidget);
+      expect(find.textContaining('Search for a student above'), findsOneWidget);
+      // No "Sent" at all, and nobody to suggest.
+      expect(find.textContaining('Sent ('), findsNothing);
+      expect(find.byKey(const ValueKey('people-you-may-know')), findsNothing);
+      // The panel stays, with a way to get things going.
+      expect(find.text('None of your friends have plans yet.'), findsOneWidget);
+      await tester.tap(find.text('Post an outing →'));
+      await tester.pumpAndSettle();
+      expect(find.text('New outing'), findsOneWidget);
+    });
+
+    testWidgets('two columns on a laptop, with many in every section',
+        (tester) async {
+      Wide.onWeb = true;
+      addTearDown(() => Wide.onWeb = false);
+      tester.view.physicalSize = const Size(1440, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      // Five or more requests, friends and sent requests.
+      final repo = Repo()..signInAsDemoUser();
+      for (final id in ['maya', 'tessa', 'liam']) {
+        repo.addFriendRequest(from: id, to: repo.meId);
+      }
+      for (var i = 0; i < 5; i++) {
+        repo.addPerson(Person(id: 'asked$i', name: 'Asked Person $i'));
+        repo.addFriendRequest(from: repo.meId, to: 'asked$i');
+      }
+      await tester.pumpWidget(TagAlongApp(repo: repo));
+      await tester.pumpAndSettle();
+      await tester.tap(
+          find.descendant(of: find.byType(SideNav), matching: label('Friends')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Requests (5)'), findsOneWidget);
+      expect(find.text('Your friends (6)'), findsOneWidget);
+      expect(find.text('Sent (6)'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('sent-header')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sent-asked4')), findsOneWidget);
+
+      // The outings panel is beside the lists, not under them...
+      final requests = tester.getTopLeft(find.text('Requests (5)'));
+      final panel = find.byKey(const ValueKey('friends-outings'));
+      expect(tester.getTopLeft(panel).dx, greaterThan(requests.dx + 500));
+      expect(tester.getTopLeft(panel).dy, closeTo(requests.dy, 4));
+      // ...and takes about two fifths of a page at most 1100 px wide.
+      final pageLeft = requests.dx;
+      final pageRight = tester.getTopRight(panel).dx;
+      expect(pageRight - pageLeft, closeTo(1100, 1));
+      expect(tester.getSize(panel).width, closeTo((1100 - 40) * 2 / 5, 1));
+      // Friends are two across.
+      final friends = find.byWidgetPredicate((w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('friend-'));
+      expect(friends, findsNWidgets(6));
+      expect(tester.getTopLeft(friends.at(1)).dy,
+          tester.getTopLeft(friends.at(0)).dy);
+      expect(tester.getTopLeft(friends.at(2)).dy,
+          greaterThan(tester.getTopLeft(friends.at(0)).dy));
+      // The search box runs the full width of the page.
+      expect(tester.getSize(find.byType(EditableText)).width, greaterThan(900));
+    });
+
+    testWidgets('buttons are tall enough for a finger', (tester) async {
+      tester.view.physicalSize = const Size(600, 5000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final repo = Repo()..signInAsDemoUser();
+      await tester.pumpWidget(TagAlongApp(repo: repo));
+      await tester.pumpAndSettle();
+      await tester.tap(label('Friends'));
+      await tester.pumpAndSettle();
+
+      double heightOf(Finder text) => tester
+          .getSize(find.ancestor(of: text, matching: find.byType(Stamp)).first)
+          .height;
+      expect(heightOf(within('request-alex', label('Accept'))), 44);
+      expect(heightOf(within('request-alex', label('Decline'))), 44);
+      expect(heightOf(within('people-you-may-know', label('+ Add')).first), 44);
+      final first = repo.friendsOutings.first.outing;
+      expect(
+          heightOf(within('tag-along-${first.id}',
+              label(first.requiresApproval ? 'Ask to join' : 'Tag along'))),
+          44);
+      expect(tester.getSize(find.byKey(const ValueKey('sent-header'))).height,
+          greaterThanOrEqualTo(44));
     });
   });
 

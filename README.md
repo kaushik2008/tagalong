@@ -60,6 +60,7 @@ joins a group the demo student isn't in yet.
 | Where distances are measured from | `lib/services/location.dart` |
 | Texting from the host's phone | `lib/services/texting.dart` |
 | The Accept / Decline card | `lib/widgets/request_card.dart` |
+| The Friends page (requests, friends, friends' outings, suggestions) | `lib/screens/friends.dart`; its two lists are `friendsOutings` and `suggestions` in `lib/data/repo.dart` |
 | The app icon (Android and web) | `tool/make_icons.py`, then run `python tool/make_icons.py` |
 | How rows from Supabase become outings, groups and people | `lib/data/snapshot.dart` |
 | A rule (who can see an outing, hard limits, invite codes) | `supabase/migrations/` (and `repo.dart` for demo mode) |
@@ -153,6 +154,19 @@ room (`Wide` in `lib/widgets/wide.dart`):
 In a short window the menu, the pages and the pop-ups scroll rather than
 being cut off. The phone app is unchanged: it keeps the phone layout on any
 screen, since these layouts only switch on in a browser.
+
+**Friends:** the page has two parts, side by side on a laptop and one under
+the other on a phone. First: requests waiting for you (with what you have in
+common, such as mutual friends or a shared group), your friends (each with
+the next outing they are going to, or "No plans yet"), and the requests you
+sent, folded away until tapped. Second: "Your friends are going to…", up to
+three upcoming outings a friend is going to and you aren't, each with a
+button to tag along (it reads "Ask to join" where the host approves people
+first); and "People you may know", up to three students who share a group or
+an upcoming outing with you. Accept, Decline, Add and Tag along show their
+result at once and are put back, with the reason, if the server says no.
+Profiles don't record where someone lives, so "on your floor" is a shared
+group like any other.
 
 **Distances:** "Nearest first" asks for your location the first time you tap
 it (the phone's, or the browser's on the web). Until you allow it, and

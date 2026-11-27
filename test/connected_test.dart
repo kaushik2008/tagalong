@@ -1,10 +1,12 @@
 // The app running against a server. A fake stands in for Supabase and
 // serves rows captured from the real database schema (see fake_backend.dart),
 // so this checks the loading code and how the Repo keeps its copy in step.
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tagalong_app/data/backend.dart';
 import 'package:tagalong_app/data/places.dart';
 import 'package:tagalong_app/data/repo.dart';
 import 'package:tagalong_app/data/snapshot.dart';
@@ -735,6 +737,131 @@ void main() {
         throwsA(isA<RuleError>()),
       );
       expect(fake.calls.length, sent);
+    });
+  });
+
+  group('the Friends page', () {
+    test('its two lists are asked of the server, once per change', () async {
+      final (repo, fake) = await _signedIn();
+      final trip = _outingNamed(repo, 'South Bay trip to Santana Row');
+      final jordan = _idOf(repo, 'Jordan Lee');
+      final sam = _idOf(repo, 'Sam Kim');
+      final dev = _idOf(repo, 'Dev Patel');
+      fake.friendsOutingRows = [
+        FriendsOutingRow(outingId: trip.id, friendIds: [jordan], goingCount: 3),
+        // One the app hasn't loaded: skipped rather than shown half-empty.
+        const FriendsOutingRow(
+            outingId: 'not-loaded', friendIds: [], goingCount: 1),
+      ];
+      fake.suggestionRows = [
+        SuggestionRow(userId: sam, sharedGroups: 1, groupName: 'Unit 2, Floor 4'),
+        // Dev has a request waiting with Maya, so he is not a suggestion.
+        SuggestionRow(userId: dev, outingWhat: 'Data 8 study session'),
+      ];
+
+      // Nothing until the answer arrives, and only one question.
+      expect(repo.friendsOutings, isEmpty);
+      expect(repo.suggestions, isEmpty);
+      await pumpEventQueue();
+      expect(fake.friendsListsAsked, 1);
+
+      final going = repo.friendsOutings.single;
+      expect(going.outing, trip);
+      expect(going.names, 'Jordan');
+      expect(repo.suggestions.single.person.id, sam);
+      expect(repo.suggestions.single.reason, 'In Unit 2, Floor 4');
+      expect(fake.friendsListsAsked, 1, reason: 'not asked again for a rebuild');
+
+      // After the data changes, the next look asks again.
+      await repo.refresh();
+      repo.friendsOutings;
+      await pumpEventQueue();
+      expect(fake.friendsListsAsked, 2);
+    });
+
+    test('tagging along shows at once, and the outing leaves the list',
+        () async {
+      final (repo, fake) = await _signedIn();
+      final trip = _outingNamed(repo, 'South Bay trip to Santana Row');
+      fake.friendsOutingRows = [
+        FriendsOutingRow(
+            outingId: trip.id,
+            friendIds: [_idOf(repo, 'Jordan Lee')],
+            goingCount: 3),
+      ];
+      repo.friendsOutings;
+      await pumpEventQueue();
+      expect(repo.friendsOutings, hasLength(1));
+
+      // The server hasn't answered yet...
+      fake.holdNextChange = Completer<void>();
+      final hold = fake.holdNextChange!;
+      final joining = repo.joinOuting(trip.id);
+      // ...but the app already shows the request (it is open to everyone,
+      // so the host answers first) and has taken the card away.
+      expect(trip.requestedIds, contains(repo.meId));
+      expect(repo.friendsOutings, isEmpty);
+      expect(fake.calls, isNot(contains('join_outing ${trip.id}')));
+
+      hold.complete();
+      await joining;
+      expect(fake.calls, contains('join_outing ${trip.id}'));
+      expect(_outingNamed(repo, trip.what).requestedIds, contains(repo.meId));
+    });
+
+    test('if the server says no, the tap is undone and the reason shown',
+        () async {
+      final (repo, fake) = await _signedIn();
+      final trip = _outingNamed(repo, 'South Bay trip to Santana Row');
+      final dev = _idOf(repo, 'Dev Patel');
+      final sam = _idOf(repo, 'Sam Kim');
+      final refused = throwsA(isA<RuleError>()
+          .having((e) => e.message, 'message', 'Not this time.'));
+
+      // Tag along.
+      fake.refuseNextWith = 'Not this time.';
+      await expectLater(repo.joinOuting(trip.id), refused);
+      expect(trip.requestedIds, isNot(contains(repo.meId)));
+      expect(trip.memberIds, isNot(contains(repo.meId)));
+
+      // Accept: Dev is back among the requests, and not a friend.
+      fake.refuseNextWith = 'Not this time.';
+      await expectLater(
+          repo.respondFriendRequest(dev, accept: true), refused);
+      expect(repo.incomingRequests.map((p) => p.id), [dev]);
+      expect(repo.areFriends(repo.meId, dev), isFalse);
+
+      // Decline.
+      fake.refuseNextWith = 'Not this time.';
+      await expectLater(
+          repo.respondFriendRequest(dev, accept: false), refused);
+      expect(repo.incomingRequests.map((p) => p.id), [dev]);
+
+      // Add.
+      fake.refuseNextWith = 'Not this time.';
+      await expectLater(repo.sendFriendRequest(sam), refused);
+      expect(repo.friendStatus(sam), FriendStatus.none);
+    });
+
+    test('accept, decline and add show before the server answers', () async {
+      final (repo, fake) = await _signedIn();
+      final dev = _idOf(repo, 'Dev Patel');
+      final sam = _idOf(repo, 'Sam Kim');
+
+      var hold = fake.holdNextChange = Completer<void>();
+      final accepting = repo.respondFriendRequest(dev, accept: true);
+      expect(repo.incomingRequests, isEmpty);
+      expect(repo.areFriends(repo.meId, dev), isTrue);
+      hold.complete();
+      await accepting;
+      expect(repo.areFriends(repo.meId, dev), isTrue, reason: 'and it stuck');
+
+      hold = fake.holdNextChange = Completer<void>();
+      final adding = repo.sendFriendRequest(sam);
+      expect(repo.friendStatus(sam), FriendStatus.requested);
+      hold.complete();
+      await adding;
+      expect(repo.friendStatus(sam), FriendStatus.requested);
     });
   });
 

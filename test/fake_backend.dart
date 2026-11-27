@@ -297,6 +297,7 @@ class FakeBackend implements Backend {
 
   @override
   Future<void> joinOuting(String id) async {
+    await _reachServer();
     _did('join_outing $id');
     final members = _outing(id)['outing_members'] as List;
     members.removeWhere((m) => m['user_id'] == meId);
@@ -392,8 +393,37 @@ class FakeBackend implements Backend {
   Future<void> removeGroupMember(String groupId, String userId) async =>
       _did('remove_group_member $groupId $userId');
 
+  /// What friends_outings() and people_you_may_know() answer. Tests set
+  /// these; the real rules are tested against the database itself.
+  List<FriendsOutingRow> friendsOutingRows = const [];
+  List<SuggestionRow> suggestionRows = const [];
+
+  /// How many times the Friends page's lists were asked for.
+  int friendsListsAsked = 0;
+
+  @override
+  Future<List<FriendsOutingRow>> friendsOutings({int limit = 3}) async {
+    friendsListsAsked++;
+    return friendsOutingRows.take(limit).toList();
+  }
+
+  @override
+  Future<List<SuggestionRow>> peopleYouMayKnow({int limit = 3}) async =>
+      suggestionRows.take(limit).toList();
+
+  /// Set by a test to hold the next change at the server until it lets go,
+  /// so what the app shows in the meantime can be looked at.
+  Completer<void>? holdNextChange;
+
+  Future<void> _reachServer() async {
+    final hold = holdNextChange;
+    holdNextChange = null;
+    if (hold != null) await hold.future;
+  }
+
   @override
   Future<void> sendFriendRequest(String userId) async {
+    await _reachServer();
     _did('send_friend_request $userId');
     (rows['friendships'] as List).add({
       'requester_id': meId,
@@ -405,6 +435,7 @@ class FakeBackend implements Backend {
   @override
   Future<void> respondFriendRequest(String userId,
       {required bool accept}) async {
+    await _reachServer();
     _did('respond_friend_request $userId accept=$accept');
     final list = rows['friendships'] as List;
     final row = list.firstWhere(
