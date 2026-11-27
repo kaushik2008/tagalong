@@ -53,3 +53,6 @@ env.json
 # Supabase CLI link state and Vercel project link (local to this machine)
 supabase/.temp/
 .vercel/
+
+.vercel
+.env*
