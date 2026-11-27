@@ -7,6 +7,7 @@ import 'package:tagalong_app/data/snapshot.dart';
 import 'package:tagalong_app/models/app_notification.dart';
 import 'package:tagalong_app/models/category.dart';
 import 'package:tagalong_app/models/outing.dart';
+import 'package:tagalong_app/services/location.dart';
 
 import 'fake_backend.dart';
 
@@ -219,6 +220,32 @@ void main() {
       repo.feed();
       await pumpEventQueue();
       expect(fake.feedQueries.length, 2);
+    });
+
+    test('"nearest" is asked again from a new position', () async {
+      final fake = FakeBackend();
+      final repo = Repo(
+        clock: () => fixtureNow,
+        backend: fake,
+        location: LocationService(
+          find: ({required bool ask}) async =>
+              const GeoPoint(37.8044, -122.2712),
+        ),
+      );
+      addTearDown(repo.dispose);
+      fake.userSignsIn();
+      await pumpEventQueue();
+
+      repo.feed(sort: FeedSort.nearest);
+      await pumpEventQueue();
+      expect(fake.feedQueries, ['explore|null||false|nearest']);
+      expect(fake.feedPositions.last, (37.8696, -122.259));
+
+      expect(await repo.useMyLocation(ask: true), isTrue);
+      repo.feed(sort: FeedSort.nearest);
+      await pumpEventQueue();
+      expect(fake.feedQueries.length, 2);
+      expect(fake.feedPositions.last, (37.8044, -122.2712));
     });
 
     test('if the feed query fails, the local copy is filtered instead',

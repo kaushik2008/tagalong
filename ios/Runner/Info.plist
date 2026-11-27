@@ -26,6 +26,8 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<!-- Google sign-in comes back into the app through
 	     edu.berkeley.tagalong://login-callback -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>TagAlong uses your location to sort outings by distance.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

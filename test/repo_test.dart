@@ -6,6 +6,7 @@ import 'package:tagalong_app/data/seed.dart';
 import 'package:tagalong_app/models/app_notification.dart';
 import 'package:tagalong_app/models/category.dart';
 import 'package:tagalong_app/models/outing.dart';
+import 'package:tagalong_app/services/location.dart';
 
 /// A Wednesday at noon, so "tonight", "tomorrow" and "this weekend" are all
 /// still ahead.
@@ -289,6 +290,38 @@ void main() {
     test('the demo student starts with invitations waiting', () {
       final repo = _repo();
       expect(repo.unreadNotificationCount, greaterThan(0));
+    });
+  });
+
+  group('location', () {
+    test('distances are from Sproul Plaza until location is allowed', () async {
+      // The phone says no at first, then answers with downtown Oakland.
+      var allowed = false;
+      final repo = Repo(
+        clock: () => _noon,
+        location: LocationService(
+          find: ({required bool ask}) async =>
+              allowed && ask ? const GeoPoint(37.8044, -122.2712) : null,
+        ),
+      )..signInAsDemoUser();
+      final outing = repo.outings.firstWhere((o) => o.what == 'Dinner at Crossroads');
+      final fromCampus = repo.milesTo(outing);
+      expect(fromCampus, lessThan(1));
+
+      expect(await repo.useMyLocation(ask: true), isFalse);
+      expect(repo.location.isReal, isFalse);
+      expect(repo.milesTo(outing), fromCampus);
+
+      allowed = true;
+      // Without asking, nothing is looked up.
+      expect(await repo.useMyLocation(ask: false), isFalse);
+
+      var redrawn = 0;
+      repo.addListener(() => redrawn++);
+      expect(await repo.useMyLocation(ask: true), isTrue);
+      expect(repo.location.isReal, isTrue);
+      expect(repo.milesTo(outing), greaterThan(3));
+      expect(redrawn, 1, reason: 'cards show the new distances');
     });
   });
 

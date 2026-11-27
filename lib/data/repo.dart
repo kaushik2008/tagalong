@@ -63,9 +63,11 @@ class Repo extends ChangeNotifier {
     Random? random,
     bool seed = true,
     Backend? backend,
+    LocationService? location,
   })  : _clock = clock ?? DateTime.now,
         _random = random ?? Random(),
-        _backend = backend {
+        _backend = backend,
+        location = location ?? LocationService() {
     if (backend != null) {
       restoring = true;
       _userSub = backend.userChanges.listen(_onUser, onError: _onSignInError);
@@ -83,7 +85,28 @@ class Repo extends ChangeNotifier {
   /// True when there is no server: demo data, nothing saved.
   bool get isDemo => _backend == null;
 
-  final location = LocationService();
+  /// Where distances are measured from: the middle of campus until
+  /// [useMyLocation] succeeds.
+  final LocationService location;
+
+  /// Switches distances and the Nearest sort to the student's real position
+  /// (F4). [ask] says whether the "Allow location?" prompt may be shown;
+  /// without it this only works if permission was given before. Returns
+  /// false when the position isn't available, and Sproul Plaza stays in use.
+  Future<bool> useMyLocation({required bool ask}) async {
+    final wasReal = location.isReal;
+    final before = location.current;
+    final ok = await location.locate(ask: ask);
+    final moved = location.current.lat != before.lat ||
+        location.current.lng != before.lng;
+    if (moved) {
+      // "Nearest first" from a new spot is a new question for the server.
+      _feedKey = null;
+    }
+    // Cards show distances and the feed may be sorted by them.
+    if (moved || ok != wasReal) notifyListeners();
+    return ok;
+  }
 
   // ---- Tables -------------------------------------------------------------
 

@@ -11,6 +11,7 @@ import '../widgets/outing_card.dart';
 import '../widgets/page.dart';
 import '../widgets/pick_chip.dart';
 import '../widgets/segmented_tabs.dart';
+import '../widgets/sheets.dart';
 
 /// The time chips, shared with the map.
 List<Widget> timeChips(FeedFilters filters) => [
@@ -158,7 +159,17 @@ class FeedScreen extends StatelessWidget {
             TextAction(
               filters.sort == FeedSort.soonest ? 'Soonest first' : 'Nearest first',
               style: AppText.meta.copyWith(color: AppColors.blue),
-              onPressed: filters.toggleSort,
+              onPressed: () async {
+                filters.toggleSort();
+                if (filters.sort != FeedSort.nearest) return;
+                // Nearest to where? Ask for the real position the first
+                // time; after that this just refreshes it.
+                final ok = await repo.useMyLocation(ask: true);
+                if (!ok && context.mounted) {
+                  toast(context,
+                      'Location is off, so distances are from Sproul Plaza.');
+                }
+              },
             ),
           ],
         ),

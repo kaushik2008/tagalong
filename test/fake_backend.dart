@@ -105,6 +105,9 @@ class FakeBackend implements Backend {
   /// Every feed question asked, by chip settings.
   final feedQueries = <String>[];
 
+  /// Where each feed question said "nearest" is measured from.
+  final feedPositions = <(double, double)>[];
+
   /// If set, the feed answers exactly this, whatever was asked.
   List<String>? feedAnswer;
 
@@ -115,6 +118,7 @@ class FakeBackend implements Backend {
   @override
   Future<List<String>> feedIds(FeedQuery q) async {
     feedQueries.add(q.key);
+    feedPositions.add((q.lat, q.lng));
     if (feedIsDown) throw RuleError('Couldn\'t reach TagAlong.');
     if (feedAnswer != null) return feedAnswer!;
     final cutoff = fixtureNow.subtract(const Duration(hours: 2));

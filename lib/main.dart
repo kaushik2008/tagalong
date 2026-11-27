@@ -58,6 +58,9 @@ class _TagAlongAppState extends State<TagAlongApp> {
       onShow: widget.repo.appShown,
       onResume: widget.repo.appShown,
     );
+    // If location was allowed on an earlier visit, use it from the start.
+    // This never shows a prompt; that happens on "Nearest first".
+    unawaited(widget.repo.useMyLocation(ask: false));
     // Phone notifications (Android). Tapping one opens its outing.
     unawaited(PushService.start(
       repo: widget.repo,

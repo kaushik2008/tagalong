@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Map tiles and the Inter font are loaded over the network. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- "Nearest first" and the distances on cards. Asked for the first time
+         the student taps Nearest first; the app works without it. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <application
         android:label="TagAlong"
         android:name="${applicationName}"
