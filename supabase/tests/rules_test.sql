@@ -354,7 +354,11 @@ do $$
 declare v_card public.outing_cards;
 begin
   perform tests.act_as('kaushik');
-  perform tests.post('two seats', p_size => 2, p_hard_limit => true);
+  -- Shared with friends (Jordan) and the group (Maya), so joining is instant.
+  -- An outing open to everyone would ask the host first: see below.
+  perform tests.post('two seats', p_size => 2, p_hard_limit => true,
+                     p_is_public => false, p_friends => true,
+                     p_group_ids => array[tests.made('unit2')]);
   perform tests.post('ask first', p_requires_approval => true);
   perform tests.fails(
     format($q$ select public.leave_outing(%L) $q$, tests.made('two seats')),
@@ -403,7 +407,46 @@ begin
     format($q$ select public.cancel_outing(%L) $q$, tests.made('public')),
     '%Only the host can cancel%');
 
+  -- Open to everyone always asks the host first, whatever the app sent.
+  -- With friends or groups it is the host's choice.
+  assert (select requires_approval from public.outings
+          where id = tests.made('public')),
+    'a public outing needs approval even when posted and edited without it';
+  assert not (select requires_approval from public.outings
+              where id = tests.made('two seats')),
+    'friends and groups: off unless the host asks for it';
+  perform tests.act_as('kaushik');
+  perform tests.post('opens up', p_is_public => false, p_friends => true);
+  assert not (select requires_approval from public.outings
+              where id = tests.made('opens up'));
+  perform public.update_outing(
+    tests.made('opens up'), 'opens up', 'food', 'Sproul Plaza',
+    37.8696, -122.2590, now() + interval '3 hours', 4, p_is_public => true);
+  assert (select requires_approval from public.outings
+          where id = tests.made('opens up')), 'opening an outing to everyone turns it on';
+  perform public.update_outing(
+    tests.made('opens up'), 'opens up', 'food', 'Sproul Plaza',
+    37.8696, -122.2590, now() + interval '3 hours', 4,
+    p_is_public => false, p_share_with_friends => true);
+  assert not (select requires_approval from public.outings
+              where id = tests.made('opens up')), 'and back with friends it is a choice again';
+  perform public.update_outing(
+    tests.made('opens up'), 'opens up', 'food', 'Sproul Plaza',
+    37.8696, -122.2590, now() + interval '3 hours', 4,
+    p_is_public => false, p_share_with_friends => true, p_requires_approval => true);
+  assert (select requires_approval from public.outings
+          where id = tests.made('opens up')), 'which the host can still make';
+  perform tests.act_as_owner();
+  update public.outings set requires_approval = false
+  where id = tests.made('ask first');
+  assert (select requires_approval from public.outings
+          where id = tests.made('ask first')), 'even a direct write can''t switch it off';
+  perform tests.act_as('maya');
+
   -- Approval mode: a join is a request until the host accepts it.
+  assert public.join_outing(tests.made('public')) = 'requested',
+    'joining an outing open to everyone is a request';
+  perform public.leave_outing(tests.made('public'));
   assert public.join_outing(tests.made('ask first')) = 'requested';
   assert (select going_count from public.outing_cards
           where id = tests.made('ask first')) = 1, 'a request isn''t going yet';

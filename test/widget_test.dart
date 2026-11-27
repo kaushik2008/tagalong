@@ -8,6 +8,8 @@ import 'package:tagalong_app/main.dart';
 import 'package:tagalong_app/models/category.dart';
 import 'package:tagalong_app/models/outing.dart';
 import 'package:tagalong_app/screens/outing_detail.dart';
+import 'package:tagalong_app/screens/post_outing.dart';
+import 'package:tagalong_app/widgets/friend_picker.dart' show CheckBox;
 
 import 'fake_backend.dart';
 
@@ -118,6 +120,53 @@ void main() {
     });
   });
 
+  group('who has to ask to join', () {
+    testWidgets('open to everyone locks approval on; friends makes it a choice',
+        (tester) async {
+      // A tall phone, so the whole form fits without scrolling.
+      tester.view.physicalSize = const Size(600, 1700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(RepoScope(
+        repo: Repo()..signInAsDemoUser(),
+        child: const MaterialApp(home: PostOutingScreen()),
+      ));
+      await tester.pumpAndSettle();
+      final box = find.byKey(const ValueKey('approve-requests'));
+      bool ticked() => tester
+          .widget<CheckBox>(
+              find.descendant(of: box, matching: find.byType(CheckBox)))
+          .checked;
+
+      await tester.tap(find.text('Everyone'));
+      await tester.pumpAndSettle();
+      expect(ticked(), isTrue);
+      expect(find.textContaining('Always on'), findsOneWidget);
+      // Tapping the box changes nothing while it is open to everyone.
+      await tester.tap(box);
+      await tester.pumpAndSettle();
+      expect(ticked(), isTrue);
+
+      // Friends only: off until the host ticks it.
+      await tester.tap(find.text('Friends'));
+      await tester.pumpAndSettle();
+      expect(ticked(), isFalse);
+      expect(find.textContaining('Your choice'), findsOneWidget);
+      await tester.tap(box);
+      await tester.pumpAndSettle();
+      expect(ticked(), isTrue);
+
+      // And back to everyone: on again, whatever was chosen.
+      await tester.tap(box);
+      await tester.pumpAndSettle();
+      expect(ticked(), isFalse);
+      await tester.tap(find.text('Everyone'));
+      await tester.pumpAndSettle();
+      expect(ticked(), isTrue);
+    });
+  });
+
   group("texting from the host's phone", () {
     testWidgets('the outing page offers to open Messages', (tester) async {
       // A tall phone, so the whole outing page fits without scrolling.
@@ -166,7 +215,7 @@ void main() {
   });
 
   group('connected', () {
-    testWidgets('Google sign-in leads to the feed, and joining works',
+    testWidgets('Google sign-in leads to the feed, and asking to join works',
         (tester) async {
       final fake = FakeBackend();
       final repo = Repo(clock: () => fixtureNow, backend: fake);
@@ -188,7 +237,7 @@ void main() {
       expect(find.text('Hi, Maya'), findsOneWidget);
       expect(find.text('Target run on Shattuck'), findsOneWidget);
 
-      // Open an outing she isn't in yet and join it.
+      // Open an outing she isn't in yet. It is open to everyone, so she asks.
       final dinner = find.text('Dinner at Crossroads');
       await tester.scrollUntilVisible(dinner, 200,
           scrollable: find.byType(Scrollable).last);
@@ -197,10 +246,12 @@ void main() {
       await tester.tap(dinner);
       await tester.pumpAndSettle();
       expect(find.text('Hosted by Elena P.'), findsOneWidget);
-      await tester.tap(find.text('Join outing'));
+      expect(find.text('Elena approves each person before they join'),
+          findsOneWidget);
+      await tester.tap(find.text('Ask to join'));
       await tester.pumpAndSettle();
       expect(fake.calls.last, startsWith('join_outing '));
-      expect(find.text('Leave outing'), findsOneWidget);
+      expect(find.text('Withdraw request'), findsOneWidget);
 
       // Take the app down before the Repo, which owns a reload timer.
       await tester.pumpWidget(const SizedBox());

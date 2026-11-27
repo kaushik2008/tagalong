@@ -237,8 +237,6 @@ void seedDemoData(Repo repo) {
       size: 6,
       hardLimit: true,
       cost: 8,
-      // The host approves people first, so you see "Ask to join".
-      approval: true,
       going: ['liam', 'aisha', 'zoe', 'tessa']);
   outing('zoe', 'Thrifting on Telegraph', Category.other, day(2, 15),
       at: 'Mars Mercantile', size: 4, going: ['maya']);
@@ -270,8 +268,7 @@ void seedDemoData(Repo repo) {
       size: 6,
       cost: 0,
       repeat: {2, 4},
-      // Yours, with two people waiting for your answer.
-      approval: true,
+      // Yours and open to everyone, so people ask first. Two are waiting.
       going: ['noah'],
       asking: ['zoe', 'ben']);
 

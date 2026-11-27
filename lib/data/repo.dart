@@ -1129,7 +1129,7 @@ class Repo extends ChangeNotifier {
           startsAt: date,
           expectedSize: draft.expectedSize,
           hardLimit: draft.hardLimit,
-          requiresApproval: draft.requiresApproval,
+          requiresApproval: draft.needsApproval,
           isPublic: draft.isPublic,
           shareWithFriends: draft.shareWithFriends,
           specificFriendIds: {...draft.specificFriendIds},
@@ -1181,7 +1181,7 @@ class Repo extends ChangeNotifier {
                 when.hour, when.minute)
         ..expectedSize = draft.expectedSize
         ..hardLimit = draft.hardLimit
-        ..requiresApproval = draft.requiresApproval
+        ..requiresApproval = draft.needsApproval
         ..isPublic = draft.isPublic
         ..shareWithFriends = draft.shareWithFriends
         ..specificFriendIds = {...draft.specificFriendIds}
@@ -1206,9 +1206,11 @@ class Repo extends ChangeNotifier {
           isUpcoming(o);
       if (o == target || inSeries) {
         o.cancelled = true;
-        // Everyone who joined is told, in the app.
-        _notify(o, NotificationKind.cancelled,
-            o.memberIds.where((id) => id != o.hostId));
+        // Everyone who joined or asked to is told, in the app.
+        _notify(o, NotificationKind.cancelled, [
+          ...o.memberIds.where((id) => id != o.hostId),
+          ...o.requestedIds,
+        ]);
       }
     }
     _changed();

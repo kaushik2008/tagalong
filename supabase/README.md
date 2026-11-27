@@ -174,6 +174,12 @@ migration files. Errors come back as a sentence the app can show as is
   host of an outing that person was invited to.
 - **Hard limit:** `join_outing` locks the outing row while it counts, so two
   people can't take the last spot.
+- **Who has to ask to join:** an outing open to everyone always has
+  `requires_approval` on; with friends or groups it is the host's choice. A
+  trigger on `outings` (`…27000002_public_outings_need_approval.sql`) switches
+  it on for every public row however it was written, and a check constraint
+  backs it up. `join_outing` then records a request instead of a join, and
+  the host answers with `respond_join_request`.
 - **Repeating outings:** `create_outing` makes one outing per matching date
   for 4 weeks, in Pacific time so the hour survives daylight saving.
 - **Alerts:** `queue_outing_notifications` in `…05_alerts.sql`. One per person
@@ -198,6 +204,11 @@ reports).
   place name), `outings.requires_approval` (the "approve requests" switch
   from F9), `notifications.kind` (so a cancellation notice doesn't collide
   with the invite) and `notifications.read_at`.
+- **Public outings always need approval.** The PRD makes "approve requests"
+  an optional switch on any outing (F9) and joining one tap (F5). Here an
+  outing open to all of Berkeley always asks the host first; one tap to join
+  is for outings shared with friends or groups, unless the host asks for
+  approval there too.
 - **Blocking hides both ways.** The PRD says you stop seeing their outings;
   here they also stop seeing yours, and can't send you a friend request.
 - **More functions than the PRD's 17:** 26 database functions, 2 views and 4

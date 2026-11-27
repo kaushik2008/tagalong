@@ -94,7 +94,11 @@ void main() {
   group('joining', () {
     test('a hard limit blocks joins once the outing is full', () async {
       final repo = _repo();
+      // Shared with friends, where joining is instant. (Open to everyone,
+      // people would ask first: see the tests below.)
       final outing = await repo.createOuting(_draft()
+        ..isPublic = false
+        ..shareWithFriends = true
         ..expectedSize = 2
         ..hardLimit = true);
 
@@ -102,8 +106,12 @@ void main() {
       await repo.joinOuting(outing.id);
       expect(outing.spotsLeft, 0);
 
-      repo.signIn('maya@berkeley.edu');
-      await expectLater(repo.joinOuting(outing.id), _refused);
+      // Priya is a friend too, so it is only the limit that stops her.
+      repo.signIn('priya@berkeley.edu');
+      await expectLater(
+          repo.joinOuting(outing.id),
+          throwsA(isA<RuleError>()
+              .having((e) => e.message, 'message', 'This outing is full.')));
       expect(outing.memberIds, [demoUserId, 'jordan']);
     });
 
@@ -149,6 +157,38 @@ void main() {
       expect(outing.memberIds, [demoUserId, 'jordan']);
       expect(outing.requestedIds, isEmpty);
       expect(waiting(), isEmpty);
+    });
+
+    test('open to everyone always asks first; with friends it is a choice',
+        () async {
+      final repo = _repo();
+      // The host left the box unticked both times.
+      final open = await repo.createOuting(_draft());
+      final friends = await repo.createOuting(_draft()
+        ..isPublic = false
+        ..shareWithFriends = true);
+      expect(open.requiresApproval, isTrue);
+      expect(friends.requiresApproval, isFalse);
+
+      repo.signIn('jordan@berkeley.edu');
+      await repo.joinOuting(open.id);
+      await repo.joinOuting(friends.id);
+      expect(open.requestedIds, ['jordan']);
+      expect(open.memberIds, [demoUserId]);
+      expect(friends.memberIds, [demoUserId, 'jordan']);
+
+      // Opening the friends outing to everyone switches approval on; taking
+      // it back to friends hands the choice back to the host.
+      repo.signInAsDemoUser();
+      await repo.updateOuting(friends.id, OutingDraft.from(friends)
+        ..isPublic = true
+        ..shareWithFriends = false);
+      expect(friends.requiresApproval, isTrue);
+      await repo.updateOuting(friends.id, OutingDraft.from(friends)
+        ..isPublic = false
+        ..shareWithFriends = true
+        ..requiresApproval = false);
+      expect(friends.requiresApproval, isFalse);
     });
 
     test('a request to join can be taken back', () async {

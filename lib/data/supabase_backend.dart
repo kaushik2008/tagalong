@@ -271,7 +271,7 @@ class SupabaseBackend implements Backend {
         'p_starts_at': d.startsAt?.toUtc().toIso8601String(),
         'p_expected_size': d.expectedSize,
         'p_hard_limit': d.hardLimit,
-        'p_requires_approval': d.requiresApproval,
+        'p_requires_approval': d.needsApproval,
         'p_is_public': d.isPublic,
         'p_share_with_friends': d.shareWithFriends,
         'p_friend_ids': d.specificFriendIds.toList(),

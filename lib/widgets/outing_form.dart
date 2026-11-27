@@ -311,49 +311,24 @@ class _OutingFormState extends State<OutingForm> {
       Labeled(
         'Expected group size',
         gap: 8,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            Row(
-              children: [
-                _Stepper(
-                  value: _d.expectedSize,
-                  onChanged: (v) => setState(() => _d.expectedSize = v),
-                ),
-                const SizedBox(width: 16),
-                InkWell(
-                  onTap: () => setState(() => _d.hardLimit = !_d.hardLimit),
-                  borderRadius: BorderRadius.circular(6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CheckBox(checked: _d.hardLimit),
-                      const SizedBox(width: 8),
-                      Text('Hard limit',
-                          style: AppText.small
-                              .copyWith(color: AppColors.textPrimary)),
-                    ],
-                  ),
-                ),
-              ],
+            _Stepper(
+              value: _d.expectedSize,
+              onChanged: (v) => setState(() => _d.expectedSize = v),
             ),
-            const SizedBox(height: 12),
-            // "Approve requests" (F9): people ask, and you accept or decline.
+            const SizedBox(width: 16),
             InkWell(
-              key: const ValueKey('approve-requests'),
-              onTap: () => setState(
-                  () => _d.requiresApproval = !_d.requiresApproval),
+              onTap: () => setState(() => _d.hardLimit = !_d.hardLimit),
               borderRadius: BorderRadius.circular(6),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CheckBox(checked: _d.requiresApproval),
+                  CheckBox(checked: _d.hardLimit),
                   const SizedBox(width: 8),
-                  Flexible(
-                    child: Text('Approve each person before they join',
-                        style: AppText.small
-                            .copyWith(color: AppColors.textPrimary)),
-                  ),
+                  Text('Hard limit',
+                      style: AppText.small
+                          .copyWith(color: AppColors.textPrimary)),
                 ],
               ),
             ),
@@ -400,33 +375,74 @@ class _OutingFormState extends State<OutingForm> {
       Labeled(
         'Who sees it',
         gap: 8,
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            PickChip(
-              label: 'Everyone',
-              selected: _d.isPublic,
-              onTap: _chooseEveryone,
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                PickChip(
+                  label: 'Everyone',
+                  selected: _d.isPublic,
+                  onTap: _chooseEveryone,
+                ),
+                PickChip(
+                  label: 'Friends',
+                  selected: _d.shareWithFriends,
+                  onTap: _toggleFriends,
+                ),
+                PickChip(
+                  label: friendCount == 0
+                      ? 'Specific friends'
+                      : plural(friendCount, 'friend'),
+                  selected: friendCount > 0,
+                  onTap: _pickSpecificFriends,
+                ),
+                for (final g in repo.myGroups)
+                  PickChip(
+                    label: g.name,
+                    selected: _d.groupIds.contains(g.id),
+                    onTap: () => _toggleGroup(g.id),
+                  ),
+              ],
             ),
-            PickChip(
-              label: 'Friends',
-              selected: _d.shareWithFriends,
-              onTap: _toggleFriends,
-            ),
-            PickChip(
-              label: friendCount == 0
-                  ? 'Specific friends'
-                  : plural(friendCount, 'friend'),
-              selected: friendCount > 0,
-              onTap: _pickSpecificFriends,
-            ),
-            for (final g in repo.myGroups)
-              PickChip(
-                label: g.name,
-                selected: _d.groupIds.contains(g.id),
-                onTap: () => _toggleGroup(g.id),
+            const SizedBox(height: 14),
+            // "Approve requests" (F9): people ask, and you accept or decline.
+            // Open to everyone: always on, and the box can't be changed.
+            // Friends or groups only: the host's choice.
+            InkWell(
+              key: const ValueKey('approve-requests'),
+              onTap: _d.isPublic
+                  ? null
+                  : () => setState(
+                      () => _d.requiresApproval = !_d.requiresApproval),
+              borderRadius: BorderRadius.circular(6),
+              child: Opacity(
+                opacity: _d.isPublic ? 0.55 : 1,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CheckBox(checked: _d.needsApproval),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text('Approve each person before they join',
+                          style: AppText.small
+                              .copyWith(color: AppColors.textPrimary)),
+                    ),
+                  ],
+                ),
               ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _d.isPublic
+                  ? 'Always on when an outing is open to everyone: people '
+                      'ask, and you accept or decline.'
+                  : 'Your choice when it\'s only for friends or groups.',
+              key: const ValueKey('approve-requests-note'),
+              style: AppText.caption,
+            ),
           ],
         ),
       ),

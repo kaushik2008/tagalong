@@ -207,7 +207,7 @@ class FakeBackend implements Backend {
       'starts_at': draft.startsAt!.toUtc().toIso8601String(),
       'expected_size': draft.expectedSize,
       'hard_limit': draft.hardLimit,
-      'requires_approval': draft.requiresApproval,
+      'requires_approval': draft.needsApproval,
       'is_public': draft.isPublic,
       'share_with_friends': draft.shareWithFriends,
       'estimated_cost': draft.estimatedCost,

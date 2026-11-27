@@ -272,16 +272,32 @@ void main() {
   group('changing things', () {
     test('joining is sent to the server, then the copy is reloaded', () async {
       final (repo, fake) = await _signedIn();
-      final dinner = _outingNamed(repo, 'Dinner at Crossroads');
-      expect(dinner.memberIds, isNot(contains(repo.meId)));
+      // A group outing, where joining is instant.
+      final gym = _outingNamed(repo, 'Gym session at the RSF');
+      expect(gym.isPublic, isFalse);
+      expect(gym.requiresApproval, isFalse);
+      expect(gym.memberIds, isNot(contains(repo.meId)));
 
-      await repo.joinOuting(dinner.id);
+      await repo.joinOuting(gym.id);
 
-      expect(fake.calls, contains('join_outing ${dinner.id}'));
+      expect(fake.calls, contains('join_outing ${gym.id}'));
       expect(fake.loads, 2);
-      expect(repo.outing(dinner.id)!.memberIds, contains(repo.meId));
+      expect(repo.outing(gym.id)!.memberIds, contains(repo.meId));
 
-      await repo.leaveOuting(dinner.id);
+      await repo.leaveOuting(gym.id);
+      expect(repo.outing(gym.id)!.memberIds, isNot(contains(repo.meId)));
+    });
+
+    test('every outing open to everyone asks the host first', () async {
+      final (repo, _) = await _signedIn();
+      final open = repo.outings.where((o) => o.isPublic).toList();
+      expect(open, isNotEmpty);
+      expect(open.every((o) => o.requiresApproval), isTrue,
+          reason: 'the database switches it on for public outings');
+
+      final dinner = _outingNamed(repo, 'Dinner at Crossroads');
+      await repo.joinOuting(dinner.id);
+      expect(repo.outing(dinner.id)!.requestedIds, [repo.meId]);
       expect(repo.outing(dinner.id)!.memberIds, isNot(contains(repo.meId)));
     });
 
@@ -524,12 +540,12 @@ void main() {
 
     test('posting sends the "approve requests" choice', () async {
       final (repo, fake) = await _signedIn();
+      // Open to everyone: on, though the host never ticked the box.
       final created = await repo.createOuting(OutingDraft()
         ..what = 'Quiet study table'
         ..category = Category.study
         ..placeName = 'Moffitt Library'
-        ..startsAt = fixtureNow.add(const Duration(hours: 5))
-        ..requiresApproval = true);
+        ..startsAt = fixtureNow.add(const Duration(hours: 5)));
       expect(created.requiresApproval, isTrue);
       expect(fake.calls, contains('create_outing Quiet study table'));
     });

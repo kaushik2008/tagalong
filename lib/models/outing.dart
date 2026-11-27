@@ -47,7 +47,8 @@ class Outing {
   bool hardLimit;
 
   /// "Approve requests" (F9): tapping Join sends the host a request, and the
-  /// person is going only once the host accepts.
+  /// person is going only once the host accepts. Always true for an outing
+  /// open to everyone; the host's choice with friends or groups.
   bool requiresApproval;
 
   // Who sees it: Everyone, All friends, Specific friends, groups.
@@ -112,6 +113,9 @@ class OutingDraft {
   DateTime? startsAt;
   int expectedSize = 4;
   bool hardLimit = false;
+
+  /// The host's own choice, which only counts when the outing is shared
+  /// with friends or groups. See [needsApproval].
   bool requiresApproval = false;
   bool isPublic = true;
   bool shareWithFriends = false;
@@ -119,4 +123,9 @@ class OutingDraft {
   Set<String> groupIds = {};
   double? estimatedCost;
   Set<int> repeatDays = {};
+
+  /// Whether people will have to ask to join. An outing open to everyone
+  /// always asks the host first (the database enforces this too); with
+  /// friends or groups it is the host's choice.
+  bool get needsApproval => isPublic || requiresApproval;
 }
