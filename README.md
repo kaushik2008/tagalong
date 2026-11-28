@@ -116,7 +116,8 @@ colour (navy for the day chips, its own colour for a category, whose dot
 goes away while it does). The time chips are Today, Tomorrow, This weekend
 and Past. Past shows the outings that are over and have left the feed, back
 to 30 days ago, under a heading for each day with the most recent first.
-"Friends going" is a chip on Explore only. An outing that has started sits
+"Friends going" is a chip on Explore only. On a phone, where a row of
+chips is longer than the screen, small arrows at its ends slide it along. An outing that has started sits
 at the end under "Already started", after everything still to come.
 Profiles do the same with their Hosted and Joined lists: what is coming up
 first, then "Already happened". A card whose outing is over is dimmed by a

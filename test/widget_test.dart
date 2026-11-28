@@ -452,6 +452,73 @@ void main() {
     });
   });
 
+  group('arrows on the filter rows', () {
+    testWidgets('slide a row along, and are only there when there is more',
+        (tester) async {
+      await tester.pumpWidget(TagAlongApp(repo: Repo()..signInAsDemoUser()));
+      await tester.pumpAndSettle();
+
+      Finder arrow(Finder row, String which) => find.descendant(
+          of: row, matching: find.byKey(ValueKey('chips-$which')));
+      // The day chips all fit on this screen: no arrows on that row.
+      final days = find.byType(ChipScroller).first;
+      expect(arrow(days, 'more'), findsNothing);
+      expect(arrow(days, 'back'), findsNothing);
+
+      // The category chips don't: an arrow on the right, where they go on.
+      final row = find.byType(ChipScroller).last;
+      final more = arrow(row, 'more');
+      final back = arrow(row, 'back');
+      final first = find.widgetWithText(PickChip, 'FOOD');
+      final last = find.widgetWithText(PickChip, 'FRIENDS GOING');
+      expect(more, findsOneWidget);
+      expect(back, findsNothing, reason: 'nothing to go back to yet');
+      expect(last.hitTestable(), findsNothing, reason: 'off the screen');
+      final start = tester.getTopLeft(first).dx;
+
+      // Tapping it slides the chips along, and now there is a way back.
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(first).dx, lessThan(start - 100));
+      expect(back, findsOneWidget);
+
+      // On to the end: the last chip is in reach and the right arrow goes.
+      for (var i = 0; i < 10 && more.evaluate().isNotEmpty; i++) {
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+      }
+      expect(more, findsNothing);
+      expect(last.hitTestable(), findsOneWidget);
+      await tester.tap(last);
+      await tester.pumpAndSettle();
+
+      // And all the way back.
+      for (var i = 0; i < 10 && back.evaluate().isNotEmpty; i++) {
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+      }
+      expect(back, findsNothing);
+      expect(tester.getTopLeft(first).dx, start);
+      expect(more, findsOneWidget);
+    });
+
+    testWidgets('the wide website shows every chip, so it has none',
+        (tester) async {
+      Wide.onWeb = true;
+      addTearDown(() => Wide.onWeb = false);
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(TagAlongApp(repo: Repo()..signInAsDemoUser()));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('chips-more')), findsNothing);
+      expect(find.byKey(const ValueKey('chips-back')), findsNothing);
+      expect(find.widgetWithText(PickChip, 'FRIENDS GOING').hitTestable(),
+          findsOneWidget);
+    });
+  });
+
   group('when an outing is', () {
     testWidgets('one that is over is dimmed and says so', (tester) async {
       // Tall, so the end of the feed is on screen.

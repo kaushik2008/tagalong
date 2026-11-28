@@ -229,7 +229,7 @@ On Feed it shows the next outing. On Outing detail it's "Who's going · 4 of 6" 
 - **Time filters** (Today, Tomorrow, This weekend, Past): white chip; selected chip is navy with white text. Past lists outings that are over under an uppercase label for each day.
 - **Under the mouse** (laptops) a chip previews its selected color: navy for a time filter, the category's own color for a category filter, with its dot hidden and its label centered while it does. The check icon still appears only once it is selected.
 - **Category filters:** white chip with an 8px category-color dot; **selected chip is filled with the category's own color, uses its `on-cat-*` text color, and shows a check icon in place of the dot.** The check means the selection doesn't rely on color alone.
-- Chip rows scroll horizontally and bleed past the right margin.
+- Chip rows scroll horizontally and bleed past the right margin. Where a row has more chips than fit, a 32px round white button with a chevron sits at the end they continue past, on a strip of the page background that the chips slide under; tapping it moves the row along. It is only there while there is more in that direction. (On the wide website the chips wrap instead, so there are none.)
 
 ### Category tag
 White pill, 2px border, 8px category dot, label-sm text, no shadow. Used on cards and the detail screen.

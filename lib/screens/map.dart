@@ -89,6 +89,8 @@ class _MapScreenState extends State<MapScreen> {
                 const SizedBox(height: 12),
                 ChipScroller(
                   inset: 16,
+                  // The chips float over the map: nothing to stand on.
+                  backdrop: null,
                   children: [...timeChips(filters), ...categoryChips(filters)],
                 ),
                 const SizedBox(height: 12),
