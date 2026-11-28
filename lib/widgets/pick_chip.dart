@@ -15,8 +15,8 @@ import 'wide.dart';
 ///
 /// Under the mouse (laptops) a chip previews its selected colour: navy for
 /// a plain chip, its own colour for a category chip, whose dot goes away
-/// while it does (the chip is the colour now). The check still only appears
-/// once it is selected.
+/// while it does (the chip is the colour now), leaving the label centred.
+/// The check still only appears once it is selected.
 class PickChip extends StatefulWidget {
   const PickChip({
     super.key,
@@ -43,6 +43,8 @@ class _PickChipState extends State<PickChip> {
     final cat = widget.category;
     final selected = widget.selected;
     final lit = selected || _hovered;
+    // A category chip under the mouse, not yet selected.
+    final noDot = cat != null && _hovered && !selected;
     final fill =
         lit ? (cat?.color ?? AppColors.secondary) : AppColors.surface;
     final ink =
@@ -61,22 +63,24 @@ class _PickChipState extends State<PickChip> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (cat != null) ...[
+            if (cat != null && !noDot) ...[
               if (selected)
                 Icon(AppIcons.check.icon, size: 12, color: ink)
-              else if (_hovered)
-                // No dot: the whole chip is the category's colour. Its
-                // space stays, so the label doesn't jump.
-                const SizedBox(width: 8, height: 8)
               else
                 CategoryDot(cat),
               const SizedBox(width: 6),
             ],
+            // No dot under the mouse: the whole chip is the category's
+            // colour. The room the dot took (8 px and a 6 px gap) is split
+            // either side, so the label sits in the middle and the chip
+            // stays the size it was.
+            if (noDot) const SizedBox(width: 7),
             Text(
               AppText.caps(widget.label),
               semanticsLabel: widget.label,
               style: AppText.chip.copyWith(color: ink),
             ),
+            if (noDot) const SizedBox(width: 7),
           ],
         ),
       ),

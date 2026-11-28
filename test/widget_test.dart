@@ -384,14 +384,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(colorOf('Food'), Category.food.color);
       expect(colorOf('Today'), AppColors.surface, reason: 'the mouse left it');
-      // The chip is its colour now, so the dot is gone, without the label
-      // moving. It is back when the mouse leaves.
+      // The chip is its colour now, so the dot is gone and the label sits
+      // in the middle of the chip, which stays the size it was.
+      final chip = find.descendant(
+        of: find.widgetWithText(PickChip, 'FOOD'),
+        matching: find.byType(Stamp),
+      );
       expect(dotOn('Food'), findsNothing);
-      final labelAt = tester.getTopLeft(label('Food'));
+      expect(tester.getCenter(label('Food')).dx,
+          closeTo(tester.getCenter(chip).dx, 0.01));
+      final hoveredSize = tester.getSize(chip);
+      // The dot is back when the mouse leaves, with the label beside it.
       await mouse.moveTo(Offset.zero);
       await tester.pumpAndSettle();
       expect(dotOn('Food'), findsOneWidget);
-      expect(tester.getTopLeft(label('Food')), labelAt);
+      expect(tester.getSize(chip), hoveredSize);
+      expect(tester.getCenter(label('Food')).dx,
+          greaterThan(tester.getCenter(chip).dx));
     });
 
     testWidgets('"Friends going" is a chip on Explore only', (tester) async {
