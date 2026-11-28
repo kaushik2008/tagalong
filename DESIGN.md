@@ -226,8 +226,8 @@ On Feed it shows the next outing. On Outing detail it's "Who's going · 4 of 6" 
 - **Icon button:** 44×44, white, hard-sm.
 
 ### Chips and filters
-- **Time filters** (Today, Tomorrow, This weekend): white chip; selected chip is navy with white text.
-- **Under the mouse** (laptops) a chip previews its selected color: navy for a time filter, the category's own color for a category filter. The check icon still appears only once it is selected.
+- **Time filters** (Today, Tomorrow, This weekend, Past): white chip; selected chip is navy with white text. Past lists outings that are over under an uppercase label for each day.
+- **Under the mouse** (laptops) a chip previews its selected color: navy for a time filter, the category's own color for a category filter, with its dot hidden while it does. The check icon still appears only once it is selected.
 - **Category filters:** white chip with an 8px category-color dot; **selected chip is filled with the category's own color, uses its `on-cat-*` text color, and shows a check icon in place of the dot.** The check means the selection doesn't rely on color alone.
 - Chip rows scroll horizontally and bleed past the right margin.
 
@@ -259,7 +259,7 @@ Pinned to the bottom: a white bar with a 2px top border. "2 spots left" in Fraun
 Map preview cards use `map-land`, `map-road` and `map-water`, with a 2px border and hard-md shadow. Pins are gold rounded squares with a navy pin icon and hard-sm shadow. The picked pin, and a pin under the mouse, is a 40×40 navy square with a white icon.
 
 ### Date and time pop-ups
-The app's own, not the platform's: a cream panel with the 2px navy border, a Fraunces title, stamped buttons, and Cancel and Done at the bottom. In the calendar the chosen day is a navy square, the days between a first and last day are `avatar-fill`, and today has a gold ring. The time pop-up is two grids of small stamps (hour, minute) and an AM/PM segmented tab.
+The app's own, not the platform's: a cream panel with the 2px navy border, a Fraunces title, stamped buttons, and Cancel and Done at the bottom. In the calendar the chosen day is a navy square, the days between a first and last day are `avatar-fill`, and today has a gold ring. The time pop-up is two large stamped boxes to type the hour and the minutes into, and an AM/PM segmented tab; Done stays greyed out until what is typed is a time.
 
 ### Ended outings
 A card whose outing is over is covered by a navy scrim at 35% and its time reads "Ended · …", so it doesn't rely on shade alone.

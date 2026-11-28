@@ -38,8 +38,6 @@ abstract final class AppIcons {
   static const map =
       AppIconData(IconData(0xe31a, fontFamily: _regular), 22); // map-trifold
   static const bell = AppIconData(IconData(0xe0ce, fontFamily: _regular), 22);
-  static const bellActive =
-      AppIconData(IconData(0xe0ce, fontFamily: _fill), 22);
   static const gear = AppIconData(IconData(0xe270, fontFamily: _regular), 22);
   static const gearActive =
       AppIconData(IconData(0xe270, fontFamily: _fill), 22);

@@ -177,6 +177,7 @@ class SupabaseBackend implements Backend {
           'p_sort': q.sort == FeedSort.nearest ? 'nearest' : 'soonest',
           'p_lat': q.lat,
           'p_lng': q.lng,
+          'p_past': q.time == TimeFilter.past,
         }) as List;
         return [
           for (final row in rows) (row as Map<String, dynamic>)['id'] as String,

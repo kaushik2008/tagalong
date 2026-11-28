@@ -79,9 +79,15 @@ class Tiles extends StatelessWidget {
     this.minWidth = 300,
     this.maxColumns = 3,
     this.gap = 16,
+    this.fill = false,
   });
 
   final List<Widget> children;
+
+  /// With fewer tiles than columns, let them share the whole width (one
+  /// tile is as wide as the row) instead of leaving empty columns beside
+  /// them.
+  final bool fill;
 
   /// The narrowest a tile may get before a column is dropped.
   final double minWidth;
@@ -105,8 +111,9 @@ class Tiles extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final columns =
+        var columns =
             ((width + gap) / (minWidth + gap)).floor().clamp(1, maxColumns);
+        if (fill && children.length < columns) columns = children.length;
         // Rounded down a hair, so the last tile never wraps by a fraction.
         final tile = ((width - gap * (columns - 1)) / columns).floorToDouble();
         return Wrap(

@@ -54,6 +54,7 @@ class Suggestion {
 ///   Today         anything from now until midnight, plus what has just
 ///                 started (outings stay listed for 2 hours)
 ///   Tomorrow      all of tomorrow
+///   Past          no window: see [Repo.isPast]
 ///   This weekend  the coming Saturday and Sunday, or what's left of them
 ({DateTime? from, DateTime? to}) timeWindow(TimeFilter filter, DateTime now) {
   DateTime day(int daysAhead, [int hour = 0]) =>
@@ -67,6 +68,8 @@ class Suggestion {
       final untilSaturday = max(0, DateTime.saturday - now.weekday);
       final untilMonday = DateTime.sunday - now.weekday + 1;
       return (from: day(untilSaturday), to: day(untilMonday));
+    case TimeFilter.past:
+      return (from: null, to: null);
   }
 }
 
@@ -1269,6 +1272,10 @@ class Repo extends ChangeNotifier {
   /// ends if that is later (a three-day trip is listed for three days).
   bool isUpcoming(Outing o) => !o.cancelled && o.listedUntil.isAfter(now);
 
+  /// What the "Past" chip shows: over, and no longer in the feed. (Every
+  /// outing that isn't cancelled is in exactly one of the two.)
+  bool isPast(Outing o) => !o.cancelled && !o.listedUntil.isAfter(now);
+
   /// It is over: its end has passed, or it gave no end and has started.
   /// These cards are dimmed. (An outing with an end that is still going on
   /// has started but isn't over.)
@@ -1377,16 +1384,21 @@ class Repo extends ChangeNotifier {
     required bool friendsGoing,
     required FeedSort sort,
   }) {
+    final past = time == TimeFilter.past;
     final result = outings.where((o) {
-      if (!isUpcoming(o) || !canSee(o)) return false;
+      if (!(past ? isPast(o) : isUpcoming(o)) || !canSee(o)) return false;
       if ((tab == FeedTab.explore) != o.isPublic) return false;
-      if (time != null && !matchesTime(o, time)) return false;
+      if (!past && time != null && !matchesTime(o, time)) return false;
       if (categories.isNotEmpty && !categories.contains(o.category)) {
         return false;
       }
       if (friendsGoing && friendsGoingCount(o) == 0) return false;
       return true;
     }).toList();
+    // Past outings are in date order, the most recent first.
+    if (past) {
+      return result..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+    }
     // The same order feed_outings() uses: what is still to come first
     // (soonest or nearest), then what has already started, latest first.
     result.sort((a, b) {

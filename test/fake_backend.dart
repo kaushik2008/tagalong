@@ -139,8 +139,13 @@ class FakeBackend implements Backend {
       // Listed until 2 hours after it starts, or until it ends if later.
       final softEnd = at.add(const Duration(hours: 2));
       final until = endOf(o).isAfter(softEnd) ? endOf(o) : softEnd;
+      // "Past" is what has left the feed, back to a month ago.
+      final past = q.time == TimeFilter.past;
+      final listed = until.isAfter(fixtureNow);
+      final recent =
+          at.isAfter(fixtureNow.subtract(const Duration(days: 30)));
       return o['status'] == 'active' &&
-          until.isAfter(fixtureNow) &&
+          (past ? !listed && recent : listed) &&
           (o['is_public'] == true) == (q.tab == FeedTab.explore) &&
           (q.from == null || !endOf(o).isBefore(q.from!)) &&
           (q.to == null || at.isBefore(q.to!)) &&
@@ -148,7 +153,11 @@ class FakeBackend implements Backend {
               q.categories.any((c) => c.name == o['category']));
     }).toList()
       // Like feed_outings(): still to come first, then already started.
+      // Past: by date, the most recent first.
       ..sort((a, b) {
+        if (q.time == TimeFilter.past) {
+          return startOf(b).compareTo(startOf(a));
+        }
         final aStarted = !startOf(a).isAfter(fixtureNow);
         final bStarted = !startOf(b).isAfter(fixtureNow);
         if (aStarted != bStarted) return aStarted ? 1 : -1;

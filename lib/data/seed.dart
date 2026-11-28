@@ -3,6 +3,7 @@ import '../models/group.dart';
 import '../models/outing.dart';
 import '../models/person.dart';
 import '../models/social.dart';
+import '../services/location.dart';
 import 'places.dart';
 import 'repo.dart';
 
@@ -262,6 +263,29 @@ void seedDemoData(Repo repo) {
       cost: 8,
       lasts: const Duration(hours: 3),
       going: ['liam', 'aisha', 'zoe', 'tessa']);
+  // Over already, for the "Past" chip. (Posted like any other, then moved
+  // back: an outing can't be posted in the past.)
+  void pastOuting(String host, String what, Category category, DateTime when,
+      String where, List<String> going) {
+    final draft = OutingDraft()
+      ..what = what
+      ..category = category
+      ..placeName = where
+      ..lat = campusCenter.lat
+      ..lng = campusCenter.lng
+      ..startsAt = now.add(const Duration(days: 1));
+    repo.createOutingAs(host, draft)
+      ..startsAt = when
+      ..memberIds.addAll(going);
+  }
+
+  pastOuting('liam', 'Intramural soccer at Underhill', Category.active,
+      day(-1, 16), 'Underhill Field', ['ben', 'dev']);
+  pastOuting('aisha', 'Dumpling night at Great China', Category.food,
+      day(-3, 19), 'Great China', ['noah', 'zoe']);
+  pastOuting('tessa', 'Haas career fair walkthrough', Category.events,
+      day(-6, 11), 'Haas School of Business', ['ben']);
+
   // A range of dates with no end time: Friday to Sunday.
   outing('tessa', 'Yosemite camping weekend', Category.trips,
       next(DateTime.friday, 16),

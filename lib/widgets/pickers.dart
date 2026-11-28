@@ -1,10 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 import '../util/format.dart';
 import 'app_icon.dart';
 import 'buttons.dart';
-import 'fields.dart';
 import 'segmented_tabs.dart';
 import 'stamp.dart';
 
@@ -50,8 +50,8 @@ class TimeChoice {
   final TimeOfDay? time;
 }
 
-/// Opens the time picker. With [allowNone] it also offers "No end time".
-/// Returns null if they cancel.
+/// Opens the time picker, where the hour and the minutes are typed. With
+/// [allowNone] it also offers "No end time". Returns null if they cancel.
 Future<TimeChoice?> pickTime(
   BuildContext context, {
   required String title,
@@ -75,7 +75,9 @@ class _PickerPanel extends StatelessWidget {
 
   final String title;
   final List<Widget> children;
-  final VoidCallback onDone;
+
+  /// Null while there is nothing valid to confirm: Done is greyed out.
+  final VoidCallback? onDone;
 
   @override
   Widget build(BuildContext context) {
@@ -427,80 +429,114 @@ class _TimeDialog extends StatefulWidget {
   State<_TimeDialog> createState() => _TimeDialogState();
 }
 
+/// The hour and the minutes are typed into two boxes; AM or PM is a switch.
 class _TimeDialogState extends State<_TimeDialog> {
-  /// 1 to 12.
-  late int _hour = widget.initial.hourOfPeriod == 0
-      ? 12
-      : widget.initial.hourOfPeriod;
-  late int _minute = widget.initial.minute;
+  late final _hour = TextEditingController(
+      text: '${widget.initial.hourOfPeriod == 0 ? 12 : widget.initial.hourOfPeriod}');
+  late final _minute = TextEditingController(
+      text: widget.initial.minute.toString().padLeft(2, '0'));
+  final _hourFocus = FocusNode();
+  final _minuteFocus = FocusNode();
   late bool _pm = widget.initial.period == DayPeriod.pm;
 
-  TimeOfDay get _time =>
-      TimeOfDay(hour: _hour % 12 + (_pm ? 12 : 0), minute: _minute);
+  @override
+  void initState() {
+    super.initState();
+    // Going into a box selects what is in it, so typing replaces it.
+    _hourFocus.addListener(() => _selectAll(_hourFocus, _hour));
+    _minuteFocus.addListener(() => _selectAll(_minuteFocus, _minute));
+  }
 
-  String get _text =>
-      '$_hour:${_minute.toString().padLeft(2, '0')} ${_pm ? 'PM' : 'AM'}';
+  static void _selectAll(FocusNode focus, TextEditingController box) {
+    if (focus.hasFocus) {
+      box.selection =
+          TextSelection(baseOffset: 0, extentOffset: box.text.length);
+    }
+  }
 
-  /// Twelve cells in two rows of six.
-  Widget _grid(List<_Cell> cells) => Column(
-        children: [
-          for (var row = 0; row < 2; row++)
-            Padding(
-              padding: EdgeInsets.only(top: row == 0 ? 0 : 8),
-              child: Row(
-                children: [
-                  for (var i = row * 6; i < row * 6 + 6; i++) ...[
-                    if (i % 6 > 0) const SizedBox(width: 6),
-                    Expanded(child: cells[i]),
-                  ],
-                ],
-              ),
-            ),
-        ],
-      );
+  @override
+  void dispose() {
+    _hour.dispose();
+    _minute.dispose();
+    _hourFocus.dispose();
+    _minuteFocus.dispose();
+    super.dispose();
+  }
+
+  /// The time as typed, or null while it isn't one: the hour is 1 to 12,
+  /// the minutes 0 to 59.
+  TimeOfDay? get _time {
+    final hour = int.tryParse(_hour.text);
+    final minute = int.tryParse(_minute.text);
+    if (hour == null || hour < 1 || hour > 12) return null;
+    if (minute == null || minute > 59) return null;
+    return TimeOfDay(hour: hour % 12 + (_pm ? 12 : 0), minute: minute);
+  }
+
+  void _hourTyped(String text) {
+    setState(() {});
+    // Two digits, or one that can't begin 10, 11 or 12: on to the minutes.
+    final hour = int.tryParse(text);
+    if (hour != null && (text.length == 2 || hour > 1)) {
+      _minuteFocus.requestFocus();
+    }
+  }
+
+  void _done() {
+    final time = _time;
+    if (time != null) Navigator.pop(context, TimeChoice(time));
+  }
 
   @override
   Widget build(BuildContext context) {
+    final time = _time;
     return _PickerPanel(
       title: widget.title,
-      onDone: () => Navigator.pop(context, TimeChoice(_time)),
+      // Done waits for a real time.
+      onDone: time == null ? null : _done,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: stampDecoration(radius: 14, shadow: AppShadows.sm),
-          alignment: Alignment.center,
-          child: Text(_text,
-              key: const ValueKey('time-shown'), style: AppText.h1),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            _NumberBox(
+              key: const ValueKey('hour-field'),
+              label: 'Hour',
+              controller: _hour,
+              focusNode: _hourFocus,
+              autofocus: true,
+              onChanged: _hourTyped,
+              onSubmitted: (_) => _minuteFocus.requestFocus(),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
+              child: Text(':', style: AppText.h1),
+            ),
+            _NumberBox(
+              key: const ValueKey('minute-field'),
+              label: 'Minute',
+              controller: _minute,
+              focusNode: _minuteFocus,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _done(),
+            ),
+          ],
         ),
-        const SizedBox(height: 16),
-        Labeled(
-          'Hour',
-          gap: 8,
-          child: _grid([
-            for (var h = 1; h <= 12; h++)
-              _Cell(
-                key: ValueKey('hour-$h'),
-                label: '$h',
-                selected: _hour == h,
-                onTap: () => setState(() => _hour = h),
-              ),
-          ]),
+        const SizedBox(height: 12),
+        // What it comes to, or what is wrong with it.
+        Text(
+          time == null
+              ? 'Type an hour from 1 to 12 and minutes from 00 to 59.'
+              : '${int.parse(_hour.text)}:'
+                  '${time.minute.toString().padLeft(2, '0')} '
+                  '${_pm ? 'PM' : 'AM'}',
+          key: const ValueKey('time-shown'),
+          textAlign: TextAlign.center,
+          style: time == null
+              ? AppText.small.copyWith(color: AppColors.error)
+              : AppText.small,
         ),
-        const SizedBox(height: 16),
-        Labeled(
-          'Minute',
-          gap: 8,
-          child: _grid([
-            for (var m = 0; m < 60; m += 5)
-              _Cell(
-                key: ValueKey('minute-$m'),
-                label: m.toString().padLeft(2, '0'),
-                selected: _minute == m,
-                onTap: () => setState(() => _minute = m),
-              ),
-          ]),
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         SegmentedTabs(
           labels: const ['AM', 'PM'],
           selected: _pm ? 1 : 0,
@@ -521,48 +557,59 @@ class _TimeDialogState extends State<_TimeDialog> {
   }
 }
 
-/// One choice in the time picker's grids: a small stamp that is navy when
-/// chosen, and while the mouse is over it.
-class _Cell extends StatefulWidget {
-  const _Cell({
+/// One of the time pop-up's two boxes: a label over a stamped field that
+/// takes up to two digits, shown large.
+class _NumberBox extends StatelessWidget {
+  const _NumberBox({
     super.key,
     required this.label,
-    required this.selected,
-    required this.onTap,
+    required this.controller,
+    required this.focusNode,
+    required this.onChanged,
+    required this.onSubmitted,
+    this.autofocus = false,
   });
 
   final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  State<_Cell> createState() => _CellState();
-}
-
-class _CellState extends State<_Cell> {
-  bool _hovered = false;
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final ValueChanged<String> onChanged;
+  final ValueChanged<String> onSubmitted;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
-    final lit = widget.selected || _hovered;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: Stamp(
-        onTap: widget.onTap,
-        color: lit ? AppColors.secondary : AppColors.surface,
-        radius: 10,
-        depth: 2,
-        height: 40,
-        alignment: Alignment.center,
-        child: Text(
-          widget.label,
-          style: AppText.smallStrong.copyWith(
-            color: lit ? AppColors.onSecondary : AppColors.onSurface,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(AppText.caps(label), semanticsLabel: label, style: AppText.label),
+        const SizedBox(height: 6),
+        Container(
+          width: 108,
+          decoration: stampDecoration(radius: 14, shadow: AppShadows.sm),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: TextField(
+            controller: controller,
+            focusNode: focusNode,
+            autofocus: autofocus,
+            textAlign: TextAlign.center,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(2),
+            ],
+            style: AppText.h1.copyWith(fontSize: 30),
+            cursorColor: AppColors.secondary,
+            decoration: const InputDecoration(
+              isCollapsed: true,
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.symmetric(vertical: 12),
+            ),
+            onChanged: onChanged,
+            onSubmitted: onSubmitted,
           ),
         ),
-      ),
+      ],
     );
   }
 }

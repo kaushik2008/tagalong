@@ -239,6 +239,32 @@ void main() {
       expect(repo.feed().first.id, before[1]);
     });
 
+    test('the Past chip asks the server for what has left the feed',
+        () async {
+      final (repo, fake) = await _signedIn();
+      // Two of Maya's outings are over: one yesterday, one last week.
+      DateTime back(int days) => fixtureNow.subtract(Duration(days: days));
+      final rows = (fake.rows['outings'] as List).cast<Map<String, dynamic>>();
+      final current = repo.feed().map((o) => o.id).toList();
+      final lastWeek = rows.firstWhere((o) => o['id'] == current[0]);
+      final yesterday = rows.firstWhere((o) => o['id'] == current[1]);
+      lastWeek['starts_at'] = back(7).toUtc().toIso8601String();
+      yesterday['starts_at'] = back(1).toUtc().toIso8601String();
+      lastWeek['ends_at'] = null;
+      yesterday['ends_at'] = null;
+      await repo.refresh();
+
+      List<String> past() =>
+          repo.feed(time: TimeFilter.past).map((o) => o.id).toList();
+      // The app's own copy answers at once; the server's answer agrees.
+      expect(past(), [current[1], current[0]]);
+      await pumpEventQueue();
+      expect(fake.feedQueries.last, 'explore|past||false|soonest');
+      expect(past(), [current[1], current[0]]);
+      // And they are out of the feed itself.
+      expect(repo.feed().map((o) => o.id), isNot(contains(current[0])));
+    });
+
     test('the time chip is sent as a window', () async {
       final (repo, fake) = await _signedIn();
       repo.feed(time: TimeFilter.tomorrow);

@@ -112,8 +112,11 @@ inbox ("Alex accepted your request").
 
 **The feed:** every outing is the same white card under the heading; with
 a mouse over it a card turns navy, and a filter chip takes its selected
-colour (navy for the day chips, its own colour for a category). The time
-chips are Today, Tomorrow and This weekend. An outing that has started sits
+colour (navy for the day chips, its own colour for a category, whose dot
+goes away while it does). The time chips are Today, Tomorrow, This weekend
+and Past. Past shows the outings that are over and have left the feed, back
+to 30 days ago, under a heading for each day with the most recent first.
+"Friends going" is a chip on Explore only. An outing that has started sits
 at the end under "Already started", after everything still to come.
 Profiles do the same with their Hosted and Joined lists: what is coming up
 first, then "Already happened". A card whose outing is over is dimmed by a
@@ -124,7 +127,7 @@ picked or under the mouse.
 time ("7:00 – 9:00 PM"), a last day for a range of dates (a trip from Friday
 to Sunday), or both. The date and time pop-ups are the app's own
 (`lib/widgets/pickers.dart`); in the calendar, "Several days" lets you tap a
-first and a last day. An outing stays listed, and can be joined, until 2
+first and a last day, and in the time pop-up the hour and minutes are typed. An outing stays listed, and can be joined, until 2
 hours after it starts or until it ends if that is later. It counts as over
 when its end has passed, or, if it gave no end, once it has started. A
 repeating outing is one day each time, so it can have an end time but not an
@@ -146,7 +149,7 @@ room (`Wide` in `lib/widgets/wide.dart`):
 | Window | What you get |
 | --- | --- |
 | under 640 px | the phone layout, filling the window |
-| 640 px and up | a strip of icons replaces the bottom tabs; lists become grids |
+| 640 px and up | a strip of icons replaces the bottom tabs (notifications stay a bell on the feed, as on a phone); lists become grids |
 | about 840 px | pages split into two columns |
 | about 940 px | the feed shows the map beside the list (a card under the mouse lights up its pin; clicking a pin lights up its card) |
 | 1180 px and up | the icon strip becomes the full side menu |
@@ -159,11 +162,11 @@ screen, since these layouts only switch on in a browser.
 the other on a phone. First: requests waiting for you (with what you have in
 common, such as mutual friends or a shared group), your friends (each with
 the next outing they are going to, or "No plans yet"), and the requests you
-sent, folded away until tapped. Second: "Your friends are going to…", up to
-three upcoming outings a friend is going to and you aren't, each with a
-button to tag along (it reads "Ask to join" where the host approves people
-first); and "People you may know", up to three students who share a group or
-an upcoming outing with you. Accept, Decline, Add and Tag along show their
+sent, folded away until tapped. Second: "People you may know", up to three
+students who share a group or an upcoming outing with you; and under it
+"Your friends are going to…", up to three upcoming outings a friend is going
+to and you aren't, each with a button to tag along (it reads "Ask to join"
+where the host approves people first). Accept, Decline, Add and Tag along show their
 result at once and are put back, with the reason, if the server says no.
 Profiles don't record where someone lives, so "on your floor" is a shared
 group like any other.

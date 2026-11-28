@@ -115,6 +115,60 @@ void main() {
     });
   });
 
+  group('the Past chip', () {
+    testWidgets('lists outings that are over, a heading for each day',
+        (tester) async {
+      tester.view.physicalSize = const Size(600, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      // A Wednesday at noon. The demo data has outings from the day
+      // before, three days before and six days before.
+      final repo = Repo(clock: () => DateTime(2026, 11, 18, 12))
+        ..signInAsDemoUser();
+      await tester.pumpWidget(TagAlongApp(repo: repo));
+      await tester.pumpAndSettle();
+      expect(find.text('Dumpling night at Great China'), findsNothing);
+
+      final past = find.widgetWithText(PickChip, 'PAST');
+      await tester.dragUntilVisible(
+          past, find.widgetWithText(PickChip, 'TODAY'), const Offset(-200, 0));
+      await tester.tap(past);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Past near you'), findsOneWidget);
+      // Always by date, so no "Soonest first" switch here.
+      expect(find.text('Soonest first'), findsNothing);
+      // The most recent day first.
+      final days = [
+        label('Yesterday'),
+        label('Sun, Nov 15'),
+        label('Thu, Nov 12'),
+      ];
+      final outings = [
+        find.text('Intramural soccer at Underhill'),
+        find.text('Dumpling night at Great China'),
+        find.text('Haas career fair walkthrough'),
+      ];
+      var above = tester.getTopLeft(find.text('Past near you')).dy;
+      for (var i = 0; i < 3; i++) {
+        expect(tester.getTopLeft(days[i]).dy, greaterThan(above));
+        expect(tester.getTopLeft(outings[i]).dy,
+            greaterThan(tester.getTopLeft(days[i]).dy));
+        above = tester.getTopLeft(outings[i]).dy;
+      }
+      // Nothing still to come is mixed in, and they are all marked as over.
+      expect(find.byType(OutingCardView), findsNWidgets(3));
+      expect(find.byKey(const ValueKey('ended-scrim')), findsNWidgets(3));
+
+      // Tapping it again goes back to what is coming up.
+      await tester.tap(past);
+      await tester.pumpAndSettle();
+      expect(find.text('Coming up near you'), findsOneWidget);
+      expect(find.text('Dumpling night at Great China'), findsNothing);
+    });
+  });
+
   group('profile photo and handles', () {
     testWidgets('handles added in Settings show on the profile and open',
         (tester) async {
@@ -320,10 +374,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(colorOf('Today'), AppColors.secondary);
 
+      Finder dotOn(String chip) => find.descendant(
+            of: find.widgetWithText(PickChip, chip.toUpperCase()),
+            matching: find.byType(CategoryDot),
+          );
+      expect(dotOn('Food'), findsOneWidget);
+
       await mouse.moveTo(middleOf('Food'));
       await tester.pumpAndSettle();
       expect(colorOf('Food'), Category.food.color);
       expect(colorOf('Today'), AppColors.surface, reason: 'the mouse left it');
+      // The chip is its colour now, so the dot is gone, without the label
+      // moving. It is back when the mouse leaves.
+      expect(dotOn('Food'), findsNothing);
+      final labelAt = tester.getTopLeft(label('Food'));
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(dotOn('Food'), findsOneWidget);
+      expect(tester.getTopLeft(label('Food')), labelAt);
+    });
+
+    testWidgets('"Friends going" is a chip on Explore only', (tester) async {
+      await tester.pumpWidget(TagAlongApp(repo: Repo()..signInAsDemoUser()));
+      await tester.pumpAndSettle();
+      final chip = find.widgetWithText(PickChip, 'FRIENDS GOING');
+      await tester.dragUntilVisible(
+          chip, find.widgetWithText(PickChip, 'FOOD'), const Offset(-200, 0));
+      expect(chip, findsOneWidget);
+      // Switched on, then over to Friends & Groups: the chip is gone, and
+      // it no longer narrows the list there.
+      await tester.tap(chip);
+      await tester.tap(label('Friends & Groups'));
+      await tester.pumpAndSettle();
+      expect(chip, findsNothing);
+      expect(find.text('Boba run on Telegraph'), findsOneWidget);
     });
 
     testWidgets('map pins are gold, and navy when picked or under the mouse',
@@ -449,13 +533,31 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('End time'), findsOneWidget);
       expect(find.byType(TimePickerDialog), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('hour-9')));
-      await tester.tap(find.byKey(const ValueKey('minute-30')));
+      // The hour and the minutes are typed.
+      Finder box(String name) => find.descendant(
+            of: find.byKey(ValueKey('$name-field')),
+            matching: find.byType(EditableText),
+          );
+      String shown() =>
+          tester.widget<Text>(find.byKey(const ValueKey('time-shown'))).data!;
+      await tester.enterText(box('hour'), '9');
+      await tester.enterText(box('minute'), '30');
       await tester.tap(label('PM'));
       await tester.pump();
-      expect(
-          tester.widget<Text>(find.byKey(const ValueKey('time-shown'))).data,
-          '9:30 PM');
+      expect(shown(), '9:30 PM');
+      // Something that isn't a time can't be confirmed.
+      await tester.enterText(box('hour'), '13');
+      await tester.pump();
+      expect(shown(), contains('hour from 1 to 12'));
+      await tester.tap(label('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('End time'), findsOneWidget, reason: 'still open');
+      await tester.enterText(box('hour'), '9');
+      await tester.enterText(box('minute'), '75');
+      await tester.pump();
+      expect(shown(), contains('minutes from 00 to 59'));
+      await tester.enterText(box('minute'), '30');
+      await tester.pump();
       await tester.tap(label('Done'));
       await tester.pumpAndSettle();
       expect(find.text('9:30 PM'), findsOneWidget);
@@ -469,8 +571,9 @@ void main() {
       // ...and put back.
       await tester.tap(find.byKey(const ValueKey('end-time-field')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('hour-5')));
-      await tester.tap(find.byKey(const ValueKey('minute-0')));
+      await tester.enterText(box('hour'), '5');
+      await tester.enterText(box('minute'), '0');
+      await tester.pump();
       await tester.tap(label('Done'));
       await tester.pumpAndSettle();
 
@@ -531,10 +634,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(within('sent-dev', label('Requested')), findsOneWidget);
 
-      // On a phone the second column sits under the first.
+      // On a phone the second column sits under the first: people you may
+      // know, then the outings panel.
       final panel = find.byKey(const ValueKey('friends-outings'));
-      expect(tester.getTopLeft(panel).dy,
+      final suggestions = find.byKey(const ValueKey('people-you-may-know'));
+      expect(tester.getTopLeft(suggestions).dy,
           greaterThan(tester.getTopLeft(find.text('Sent (1)')).dy));
+      expect(tester.getTopLeft(panel).dy,
+          greaterThan(tester.getBottomLeft(suggestions).dy));
       expect(tester.getTopLeft(panel).dx,
           tester.getTopLeft(find.text('Requests (2)')).dx);
 
@@ -649,16 +756,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('sent-asked4')), findsOneWidget);
 
-      // The outings panel is beside the lists, not under them...
+      // The second column is beside the lists, not under them: people you
+      // may know at the top, the outings panel under it.
       final requests = tester.getTopLeft(find.text('Requests (5)'));
       final panel = find.byKey(const ValueKey('friends-outings'));
-      expect(tester.getTopLeft(panel).dx, greaterThan(requests.dx + 500));
-      expect(tester.getTopLeft(panel).dy, closeTo(requests.dy, 4));
-      // ...and takes about two fifths of a page at most 1100 px wide.
+      final suggestions = find.byKey(const ValueKey('people-you-may-know'));
+      expect(tester.getTopLeft(suggestions).dx, greaterThan(requests.dx + 500));
+      expect(tester.getTopLeft(suggestions).dy, closeTo(requests.dy, 4));
+      expect(tester.getTopLeft(panel).dx, tester.getTopLeft(suggestions).dx);
+      expect(tester.getTopLeft(panel).dy,
+          greaterThan(tester.getBottomLeft(suggestions).dy));
+      // The page uses the window: its 40 px margins and nothing narrower.
+      // (1440 wide, less the 248 px menu and the two margins.)
+      const page = 1440 - 248 - 40 - 40.0;
       final pageLeft = requests.dx;
       final pageRight = tester.getTopRight(panel).dx;
-      expect(pageRight - pageLeft, closeTo(1100, 1));
-      expect(tester.getSize(panel).width, closeTo((1100 - 40) * 2 / 5, 1));
+      expect(pageRight - pageLeft, closeTo(page, 1));
+      expect(tester.getSize(panel).width, closeTo((page - 40) * 2 / 5, 1));
       // Friends are two across.
       final friends = find.byWidgetPredicate((w) =>
           w.key is ValueKey<String> &&
@@ -670,6 +784,35 @@ void main() {
           greaterThan(tester.getTopLeft(friends.at(0)).dy));
       // The search box runs the full width of the page.
       expect(tester.getSize(find.byType(EditableText)).width, greaterThan(900));
+    });
+
+    testWidgets('a single friend takes the whole row, with no gap beside it',
+        (tester) async {
+      Wide.onWeb = true;
+      addTearDown(() => Wide.onWeb = false);
+      tester.view.physicalSize = const Size(1440, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final repo = Repo()..signInAsDemoUser();
+      for (final friend in repo.myFriends.skip(1).toList()) {
+        await repo.removeFriend(friend.id);
+      }
+      expect(repo.myFriends, hasLength(1));
+      await tester.pumpWidget(TagAlongApp(repo: repo));
+      await tester.pumpAndSettle();
+      await tester.tap(
+          find.descendant(of: find.byType(SideNav), matching: label('Friends')));
+      await tester.pumpAndSettle();
+
+      // The main column is three fifths of the page (see the test above).
+      const column = (1440 - 248 - 40 - 40.0 - 40) * 3 / 5;
+      final friend = find.byKey(ValueKey('friend-${repo.myFriends.single.id}'));
+      expect(tester.getSize(friend).width, closeTo(column, 1));
+      // And it reaches the side column, 40 px away.
+      final side = find.byKey(const ValueKey('friends-outings'));
+      expect(tester.getTopLeft(side).dx - tester.getTopRight(friend).dx,
+          closeTo(40, 1));
     });
 
     testWidgets('buttons are tall enough for a finger', (tester) async {
@@ -736,12 +879,26 @@ void main() {
       );
 
       // So do the other pages.
-      for (final page in ['Groups', 'Friends', 'Notifications', 'Profile']) {
+      for (final page in ['Groups', 'Friends', 'Profile']) {
         await tester.tap(find.descendant(
             of: find.byType(SideNav), matching: label(page)));
         await tester.pumpAndSettle();
         expect(find.byType(SideNav), findsOneWidget, reason: page);
       }
+      // Notifications aren't in the menu: they are the bell on the feed, as
+      // on a phone.
+      expect(
+          find.descendant(
+              of: find.byType(SideNav), matching: label('Notifications')),
+          findsNothing);
+      await tester.tap(
+          find.descendant(of: find.byType(SideNav), matching: label('Feed')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('notifications-bell')));
+      await tester.pumpAndSettle();
+      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.textContaining('invited you'), findsWidgets);
+      expect(find.byType(SideNav), findsOneWidget);
       await tester.tap(find.descendant(
           of: find.byType(SideNav), matching: label('Settings')));
       await tester.pumpAndSettle();
@@ -805,9 +962,9 @@ void main() {
       expect(tester.getTopRight(cards.at(1)).dx, greaterThan(740));
 
       // Every page opens from the strip, with nothing cut off or spilling.
-      for (final page in [
-        'Groups', 'Friends', 'Notifications', 'Profile', 'Settings', //
-      ]) {
+      expect(find.byTooltip('Notifications'), findsNothing);
+      expect(find.byKey(const ValueKey('notifications-bell')), findsOneWidget);
+      for (final page in ['Groups', 'Friends', 'Profile', 'Settings']) {
         await tester.tap(find.byTooltip(page));
         await tester.pumpAndSettle();
         expect(find.byType(SideNav), findsOneWidget, reason: page);

@@ -746,6 +746,40 @@ begin
   perform tests.fails(
     format($q$ select public.join_outing(%L) $q$, tests.made('far trip')), '%is over%');
 
+  -- The "Past" chip: what has left the feed, and only that.
+  assert (select count(*) from public.feed_outings(p_past => true) f
+          where (f ->> 'id')::uuid = tests.made('far trip')) = 1, 'it is under Past instead';
+  assert (select count(*) from public.feed_outings(p_past => true) f
+          where (f ->> 'id')::uuid = tests.made('near study')) = 0,
+    'what is still listed is not past';
+  -- By date, the most recent first, whatever sort is on.
+  perform tests.act_as_owner();
+  update public.outings set starts_at = now() - interval '1 day'
+  where id = tests.made('near study');
+  perform tests.act_as('sam');
+  select array_agg((t.f ->> 'id')::uuid order by t.n) into v_ids
+  from public.feed_outings(p_past => true, p_sort => 'nearest',
+                           p_lat => 37.8696, p_lng => -122.2590)
+       with ordinality as t (f, n)
+  where (t.f ->> 'host_id')::uuid = tests.id('dev');
+  assert v_ids = array[tests.made('far trip'), tests.made('near study')],
+    'past outings are in date order, latest first';
+  -- The tab and the category chips still narrow it.
+  assert (select count(*)
+          from public.feed_outings(
+            p_past => true, p_categories => array['trips']::public.outing_category[]) f
+          where (f ->> 'host_id')::uuid = tests.id('dev')) = 1;
+  assert (select count(*) from public.feed_outings('friends_groups', p_past => true) f
+          where (f ->> 'host_id')::uuid = tests.id('dev')) = 0;
+  -- Back to a month ago and no further, and never a cancelled one.
+  perform tests.act_as_owner();
+  update public.outings set starts_at = now() - interval '31 days'
+  where id = tests.made('near study');
+  update public.outings set status = 'cancelled' where id = tests.made('far trip');
+  perform tests.act_as('sam');
+  assert (select count(*) from public.feed_outings(p_past => true) f
+          where (f ->> 'host_id')::uuid = tests.id('dev')) = 0;
+
   perform tests.act_as_owner();
 end $$;
 

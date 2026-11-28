@@ -135,7 +135,7 @@ Every call is in `lib/data/supabase_backend.dart`.
 | The app wants to… | It calls | PRD |
 | --- | --- | --- |
 | Load what the student may see | `get_my_profile()`, then plain reads of `profiles`, `groups` (with members), `friendships`, `blocks` and `outings` (with attendees and who it's shared with) | F4 to F7, F10 |
-| Decide what is in the feed and map, and in what order | `feed_outings` (tab, time window, categories, friends going and sort, in one query; outings that have already started come last; an outing is listed until 2 hours after it starts, or until it ends if later) | F4 |
+| Decide what is in the feed and map, and in what order | `feed_outings` (tab, time window, categories, friends going and sort, in one query; outings that have already started come last; an outing is listed until 2 hours after it starts, or until it ends if later; `p_past` returns the ones that have left the feed instead, back to 30 days ago, latest first) | F4 |
 | Post, edit, cancel | `create_outing`, `update_outing`, `cancel_outing` (the first two take an optional end: `p_ends_at`, and `p_has_end_time` = false for a range of dates with no end time) | F2 |
 | Join (or ask to), leave | `join_outing`, `leave_outing` | F5, F9 |
 | Accept or decline someone asking to join | `respond_join_request` | F9 |

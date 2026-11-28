@@ -26,7 +26,7 @@ import '../widgets/wide.dart';
 /// first):
 ///
 ///   main    Requests · Your friends · Sent (folded away until tapped)
-///   side    "Your friends are going to…" · People you may know
+///   side    People you may know · "Your friends are going to…"
 ///
 /// The side column is there to get people out the door: outings a friend is
 /// already going to, with one button to tag along.
@@ -57,7 +57,6 @@ class _FriendsScreenState extends State<FriendsScreen> {
 
     return AppPage(
       gap: 14,
-      maxWidth: 1100,
       children: [
         // The first child stays across both columns.
         Column(
@@ -78,10 +77,10 @@ class _FriendsScreenState extends State<FriendsScreen> {
           ..._results(context, repo)
         else ...[
           ..._lists(context, repo),
-          const Aside(child: _FriendsOutingsPanel()),
           // Hidden altogether when there is nobody to suggest.
           if (suggestions.isNotEmpty)
             Aside(child: _PeopleYouMayKnow(suggestions)),
+          const Aside(child: _FriendsOutingsPanel()),
         ],
       ],
     );
@@ -127,13 +126,15 @@ class _FriendsScreenState extends State<FriendsScreen> {
           gap: 14,
           minWidth: 260,
           maxColumns: 2,
+          fill: true,
         ),
       Text('Your friends (${friends.length})', style: AppText.section),
       if (friends.isEmpty)
         const EmptyNote('Search for a student above, or add people from an '
             'outing\'s "Who\'s going" list.')
       else
-        // Two across when there is room, one on a phone.
+        // Two across when there is room, one on a phone. A single friend
+        // takes the whole row rather than leaving half of it empty.
         Tiles(
           [
             for (final p in friends)
@@ -149,6 +150,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
           gap: 14,
           minWidth: 260,
           maxColumns: 2,
+          fill: true,
         ),
       // Requests you sent: at the bottom, folded away, and not there at all
       // when you have none waiting.
@@ -165,6 +167,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
             gap: 10,
             minWidth: 240,
             maxColumns: 2,
+            fill: true,
           ),
       ],
     ];

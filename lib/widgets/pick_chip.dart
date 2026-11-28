@@ -14,8 +14,9 @@ import 'wide.dart';
 /// the dot becomes a check, so the choice never relies on colour alone.
 ///
 /// Under the mouse (laptops) a chip previews its selected colour: navy for
-/// a plain chip, its own colour for a category chip. The check still only
-/// appears once it is selected.
+/// a plain chip, its own colour for a category chip, whose dot goes away
+/// while it does (the chip is the colour now). The check still only appears
+/// once it is selected.
 class PickChip extends StatefulWidget {
   const PickChip({
     super.key,
@@ -64,14 +65,9 @@ class _PickChipState extends State<PickChip> {
               if (selected)
                 Icon(AppIcons.check.icon, size: 12, color: ink)
               else if (_hovered)
-                // The chip is the category's colour now, so the dot takes
-                // the text's colour to stay visible.
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration:
-                      BoxDecoration(color: ink, shape: BoxShape.circle),
-                )
+                // No dot: the whole chip is the category's colour. Its
+                // space stays, so the label doesn't jump.
+                const SizedBox(width: 8, height: 8)
               else
                 CategoryDot(cat),
               const SizedBox(width: 6),

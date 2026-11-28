@@ -28,7 +28,11 @@ enum NotifyChannel {
 enum TimeFilter {
   today('Today'),
   tomorrow('Tomorrow'),
-  weekend('This weekend');
+  weekend('This weekend'),
+
+  /// Not a window of time like the others: the outings that are over and
+  /// have left the feed, by date, the most recent first.
+  past('Past');
 
   const TimeFilter(this.label);
   final String label;

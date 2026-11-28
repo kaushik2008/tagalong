@@ -66,6 +66,15 @@ String outingWhenLong(Outing o, DateTime now) {
 /// "Fri, Nov 27"
 String dayLabel(DateTime t) => '${_weekday.format(t)}, ${_monthDay.format(t)}';
 
+/// The heading over one day of past outings: "Today", "Yesterday", or
+/// "Wed, Nov 25".
+String pastDayLabel(DateTime day, DateTime now) =>
+    switch (_daysFromToday(day, now)) {
+      0 => 'Today',
+      -1 => 'Yesterday',
+      _ => dayLabel(day),
+    };
+
 /// Date field in the forms: "Today, Nov 19", "Mon, Nov 24".
 String dateFieldLabel(DateTime t, DateTime now) {
   final days = _daysFromToday(t, now);

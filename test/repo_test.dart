@@ -660,6 +660,59 @@ void main() {
     });
   });
 
+  group('the Past chip', () {
+    test('holds what has left the feed, the most recent first', () async {
+      var now = _noon;
+      final repo = Repo(clock: () => now)..signInAsDemoUser();
+      final past = repo.feed(time: TimeFilter.past);
+      expect(past.map((o) => o.what), [
+        'Intramural soccer at Underhill', // yesterday
+        'Dumpling night at Great China', // 3 days ago
+        'Haas career fair walkthrough', // 6 days ago
+      ]);
+      // None of them is in the feed itself, and nothing in the feed is past.
+      expect(repo.feed().toSet().intersection(past.toSet()), isEmpty);
+
+      // An outing moves over once it has left the feed, 2 hours after it
+      // starts (or when it ends, if that is later).
+      final lunch = await repo
+          .createOuting(_draft(at: _noon.add(const Duration(hours: 1))));
+      now = _noon.add(const Duration(hours: 2));
+      expect(repo.feed(), contains(lunch));
+      expect(repo.feed(time: TimeFilter.past), isNot(contains(lunch)));
+      now = _noon.add(const Duration(hours: 4));
+      expect(repo.feed(), isNot(contains(lunch)));
+      final later = repo.feed(time: TimeFilter.past);
+      expect(later, contains(lunch));
+      final starts = [for (final o in later) o.startsAt];
+      expect(starts, [...starts]..sort((a, b) => b.compareTo(a)),
+          reason: 'latest first');
+      expect(later.first.startsAt, lunch.startsAt,
+          reason: 'outings from today sit above the older ones');
+
+      // The category chips and the tab still narrow it.
+      expect(
+        repo
+            .feed(time: TimeFilter.past, categories: {Category.events})
+            .map((o) => o.what),
+        ['Haas career fair walkthrough'],
+      );
+      expect(
+          repo.feed(tab: FeedTab.friendsAndGroups, time: TimeFilter.past),
+          isEmpty);
+    });
+
+    test('a cancelled outing is not under Past', () async {
+      var now = _noon;
+      final repo = Repo(clock: () => now)..signInAsDemoUser();
+      final outing = await repo
+          .createOuting(_draft(at: _noon.add(const Duration(hours: 1))));
+      await repo.cancelOuting(outing.id);
+      now = _noon.add(const Duration(days: 1));
+      expect(repo.feed(time: TimeFilter.past), isNot(contains(outing)));
+    });
+  });
+
   group('time chips', () {
     test('each means a window of time', () {
       final wednesday = DateTime(2026, 11, 18, 12);

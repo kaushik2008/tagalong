@@ -39,7 +39,7 @@ class _MapScreenState extends State<MapScreen> {
       tab: filters.tab,
       time: filters.time,
       categories: filters.categories,
-      friendsGoing: filters.friendsGoing,
+      friendsGoing: filters.friendsGoingApplies,
       sort: filters.sort,
     );
     final selected = outings.where((o) => o.id == _selectedId).firstOrNull ??

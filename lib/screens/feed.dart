@@ -10,6 +10,7 @@ import '../models/category.dart';
 import '../models/outing.dart';
 import '../services/location.dart';
 import '../theme.dart';
+import '../util/format.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/buttons.dart';
 import '../widgets/outing_card.dart';
@@ -45,39 +46,64 @@ List<Widget> categoryChips(FeedFilters filters) => [
 /// What the feed shows for the chips as they are set now.
 class _Feed {
   _Feed(Repo repo, FeedFilters filters)
-      : explore = filters.tab == FeedTab.explore {
+      : explore = filters.tab == FeedTab.explore,
+        past = filters.time == TimeFilter.past {
     final outings = repo.feed(
       tab: filters.tab,
       time: filters.time,
       categories: filters.categories,
-      friendsGoing: filters.friendsGoing,
+      friendsGoing: filters.friendsGoingApplies,
       sort: filters.sort,
     );
-    // Still to come first. What has already started sits at the end, under
-    // its own small label.
-    upcoming = [
-      for (final o in outings)
-        if (!repo.hasStarted(o)) o,
-    ];
-    started = [
-      for (final o in outings)
-        if (repo.hasStarted(o)) o,
-    ];
+    if (past) {
+      // "Past": one group per day. The outings arrive latest first, so the
+      // days come out most recent first too.
+      final byDay = <DateTime, List<Outing>>{};
+      for (final o in outings) {
+        byDay.putIfAbsent(dateOnly(o.startsAt), () => []).add(o);
+      }
+      days = [
+        for (final MapEntry(key: day, value: onThatDay) in byDay.entries)
+          (label: pastDayLabel(day, repo.now), outings: onThatDay),
+      ];
+      upcoming = const [];
+      started = const [];
+    } else {
+      // Still to come first. What has already started sits at the end,
+      // under its own small label.
+      upcoming = [
+        for (final o in outings)
+          if (!repo.hasStarted(o)) o,
+      ];
+      started = [
+        for (final o in outings)
+          if (repo.hasStarted(o)) o,
+      ];
+      days = const [];
+    }
     heading = '${filters.time?.label ?? 'Coming up'} '
         '${explore ? 'near you' : 'from friends & groups'}';
   }
 
   final bool explore;
+
+  /// The "Past" chip is on: outings that are over, grouped by day.
+  final bool past;
   late final List<Outing> upcoming;
   late final List<Outing> started;
+
+  /// Only with [past]: each day's outings, the most recent day first.
+  late final List<({String label, List<Outing> outings})> days;
   late final String heading;
 
-  bool get isEmpty => upcoming.isEmpty && started.isEmpty;
+  bool get isEmpty => upcoming.isEmpty && started.isEmpty && days.isEmpty;
 
-  String get emptyNote => explore
-      ? 'Nothing matches those filters yet. Clear a chip, or post the '
-          'outing you\'re looking for.'
-      : 'No outings from your friends or groups match yet.';
+  String get emptyNote => past
+      ? 'Nothing here yet. Outings show up under Past once they are over.'
+      : explore
+          ? 'Nothing matches those filters yet. Clear a chip, or post the '
+              'outing you\'re looking for.'
+          : 'No outings from your friends or groups match yet.';
 }
 
 /// "Hi, Maya" over the page's title.
@@ -144,14 +170,17 @@ class _SortToggle extends StatelessWidget {
   }
 }
 
-/// The small label above the outings that have already started.
-class _StartedLabel extends StatelessWidget {
-  const _StartedLabel();
+/// The small label above a group of outings: "Already started", or a day
+/// under the "Past" chip ("Yesterday", "Wed, Nov 25").
+class _GroupLabel extends StatelessWidget {
+  const _GroupLabel(this.text);
+
+  final String text;
 
   @override
   Widget build(BuildContext context) => Text(
-        AppText.caps('Already started'),
-        semanticsLabel: 'Already started',
+        AppText.caps(text),
+        semanticsLabel: text,
         style: AppText.label,
       );
 }
@@ -196,26 +225,34 @@ class FeedScreen extends StatelessWidget {
           child: ChipScroller(
             children: [
               ...categoryChips(filters),
-              PickChip(
-                label: 'Friends going',
-                selected: filters.friendsGoing,
-                onTap: filters.toggleFriendsGoing,
-              ),
+              // Explore only: on Friends & Groups it would say nothing new.
+              if (feed.explore)
+                PickChip(
+                  label: 'Friends going',
+                  selected: filters.friendsGoing,
+                  onTap: filters.toggleFriendsGoing,
+                ),
             ],
           ),
         ),
         Row(
           children: [
             Expanded(child: Text(feed.heading, style: AppText.section)),
-            const _SortToggle(),
+            // Past outings are always in date order.
+            if (!feed.past) const _SortToggle(),
           ],
         ),
         if (feed.isEmpty) EmptyNote(feed.emptyNote),
         // Every outing is the same white card, under the heading.
         for (final o in feed.upcoming) OutingCardView(o),
         if (feed.started.isNotEmpty) ...[
-          const _StartedLabel(),
+          const _GroupLabel('Already started'),
           for (final o in feed.started) OutingCardView(o),
+        ],
+        // "Past": a heading for each day, the most recent first.
+        for (final day in feed.days) ...[
+          _GroupLabel(day.label),
+          for (final o in day.outings) OutingCardView(o),
         ],
       ],
     );
@@ -294,13 +331,23 @@ class _WideFeedState extends State<_WideFeed> {
                   Row(
                     children: [
                       const Expanded(child: _Greeting()),
+                      // The bell, as on a phone (not an item in the menu).
+                      IconStampButton(
+                        key: const ValueKey('notifications-bell'),
+                        icon: AppIcons.bell,
+                        label: 'Notifications',
+                        showDot: repo.hasNews,
+                        onPressed: () => context.push('/notifications'),
+                      ),
                       // With no map on the page, the way to it.
-                      if (!beside)
+                      if (!beside) ...[
+                        const SizedBox(width: 10),
                         IconStampButton(
                           icon: AppIcons.map,
                           label: 'Map',
                           onPressed: () => context.go('/map'),
                         ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 20),
@@ -313,7 +360,7 @@ class _WideFeedState extends State<_WideFeed> {
                         ),
                       ),
                       const SizedBox(width: 16),
-                      const _SortToggle(),
+                      if (!feed.past) const _SortToggle(),
                     ],
                   ),
                   const SizedBox(height: 18),
@@ -323,11 +370,12 @@ class _WideFeedState extends State<_WideFeed> {
                     inset: 0,
                     children: [
                       ...categoryChips(filters),
-                      PickChip(
-                        label: 'Friends going',
-                        selected: filters.friendsGoing,
-                        onTap: filters.toggleFriendsGoing,
-                      ),
+                      if (feed.explore)
+                        PickChip(
+                          label: 'Friends going',
+                          selected: filters.friendsGoing,
+                          onTap: filters.toggleFriendsGoing,
+                        ),
                     ],
                   ),
                   const SizedBox(height: 24),
@@ -340,10 +388,19 @@ class _WideFeedState extends State<_WideFeed> {
                   ),
                   if (feed.started.isNotEmpty) ...[
                     const SizedBox(height: 24),
-                    const _StartedLabel(),
+                    const _GroupLabel('Already started'),
                     const SizedBox(height: 12),
                     Tiles(
                       [for (final o in feed.started) _card(o)],
+                      minWidth: 290,
+                    ),
+                  ],
+                  for (final (i, day) in feed.days.indexed) ...[
+                    if (i > 0) const SizedBox(height: 24),
+                    _GroupLabel(day.label),
+                    const SizedBox(height: 12),
+                    Tiles(
+                      [for (final o in day.outings) _card(o)],
                       minWidth: 290,
                     ),
                   ],

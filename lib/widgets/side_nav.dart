@@ -1,7 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/repo_scope.dart';
 import '../theme.dart';
 import 'app_icon.dart';
 import 'bottom_nav.dart';
@@ -51,8 +50,9 @@ class WideFrame extends StatelessWidget {
   }
 }
 
-/// The website's menu: the same places as the bottom tabs, plus
-/// notifications and settings, with the gold Post button at the top.
+/// The website's menu: the same places as the bottom tabs, plus settings,
+/// with the gold Post button at the top. (Notifications are the bell on
+/// the feed, as on a phone.)
 ///
 /// In a large window it shows each place's name. In a smaller one it is a
 /// narrow strip of icons (the names appear when the mouse rests on one), so
@@ -64,11 +64,12 @@ class SideNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final repo = RepoScope.of(context);
     final full = Wide.fullNav(context);
+    // Pages reached from the feed keep "Feed" lit.
     final onFeed = location == '/' ||
         location.startsWith('/map') ||
         location.startsWith('/outings') ||
+        location.startsWith('/notifications') ||
         location == '/new';
 
     Widget item({
@@ -183,15 +184,6 @@ class SideNav extends StatelessWidget {
         active: location.startsWith('/friends') ||
             location.startsWith('/people'),
         goTo: '/friends',
-      ),
-      item(
-        key: const ValueKey('side-notifications'),
-        icon: AppIcons.bell,
-        activeIcon: AppIcons.bellActive,
-        label: 'Notifications',
-        active: location.startsWith('/notifications'),
-        showDot: repo.hasNews,
-        goTo: '/notifications',
       ),
       item(
         icon: AppIcons.user,

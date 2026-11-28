@@ -11,6 +11,10 @@ class FeedFilters extends ChangeNotifier {
   bool friendsGoing = false;
   FeedSort sort = FeedSort.soonest;
 
+  /// Whether "Friends going" is narrowing what is shown. It is a chip on
+  /// Explore only: Friends & Groups is your friends' outings already.
+  bool get friendsGoingApplies => tab == FeedTab.explore && friendsGoing;
+
   void setTab(FeedTab value) {
     tab = value;
     notifyListeners();
@@ -32,8 +36,9 @@ class FeedFilters extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// "See all friends' outings" on the Friends page: the feed on [value]
-  /// with "Friends going" on.
+  /// "See all friends' outings" on the Friends page: the feed on [value],
+  /// with "Friends going" on (which narrows Explore; see
+  /// [friendsGoingApplies]).
   void showFriendsGoing(FeedTab value) {
     tab = value;
     friendsGoing = true;
