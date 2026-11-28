@@ -499,26 +499,30 @@ class _TimeDialogState extends State<_TimeDialog> {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            _NumberBox(
-              key: const ValueKey('hour-field'),
-              label: 'Hour',
-              controller: _hour,
-              focusNode: _hourFocus,
-              autofocus: true,
-              onChanged: _hourTyped,
-              onSubmitted: (_) => _minuteFocus.requestFocus(),
+            Flexible(
+              child: _NumberBox(
+                key: const ValueKey('hour-field'),
+                label: 'Hour',
+                controller: _hour,
+                focusNode: _hourFocus,
+                autofocus: true,
+                onChanged: _hourTyped,
+                onSubmitted: (_) => _minuteFocus.requestFocus(),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
               child: Text(':', style: AppText.h1),
             ),
-            _NumberBox(
-              key: const ValueKey('minute-field'),
-              label: 'Minute',
-              controller: _minute,
-              focusNode: _minuteFocus,
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _done(),
+            Flexible(
+              child: _NumberBox(
+                key: const ValueKey('minute-field'),
+                label: 'Minute',
+                controller: _minute,
+                focusNode: _minuteFocus,
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _done(),
+              ),
             ),
           ],
         ),
@@ -585,7 +589,8 @@ class _NumberBox extends StatelessWidget {
         Text(AppText.caps(label), semanticsLabel: label, style: AppText.label),
         const SizedBox(height: 6),
         Container(
-          width: 108,
+          // 108 px, or a little less on the narrowest phones.
+          constraints: const BoxConstraints(maxWidth: 108),
           decoration: stampDecoration(radius: 14, shadow: AppShadows.sm),
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: TextField(

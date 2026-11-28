@@ -1131,6 +1131,60 @@ void main() {
     });
   });
 
+  group('the website in a window narrower than a phone', () {
+    // What the page is told the window measures, and where it is drawn.
+    Future<(Size told, Size laidOut, Rect shown)> pageIn(
+        WidgetTester tester, Size window) async {
+      tester.view.physicalSize = window;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      late Size told;
+      await tester.pumpWidget(ShrinkToFit(
+        child: Builder(builder: (context) {
+          told = MediaQuery.sizeOf(context);
+          return const SizedBox.expand(key: ValueKey('page'));
+        }),
+      ));
+      final page = find.byKey(const ValueKey('page'));
+      return (told, tester.getSize(page), tester.getRect(page));
+    }
+
+    testWidgets('is laid out 360 px wide and drawn smaller, to scale',
+        (tester) async {
+      Wide.onWeb = true;
+      addTearDown(() => Wide.onWeb = false);
+
+      // Two thirds of 360: the page is half as tall again as the window,
+      // and shown at two thirds of its size, filling the window exactly.
+      final (told, laidOut, shown) = await pageIn(tester, const Size(240, 600));
+      expect(told, const Size(360, 900));
+      expect(laidOut, const Size(360, 900));
+      expect(shown.left, moreOrLessEquals(0));
+      expect(shown.top, moreOrLessEquals(0));
+      expect(shown.width, moreOrLessEquals(240));
+      expect(shown.height, moreOrLessEquals(600));
+    });
+
+    testWidgets('from 360 px up, and in the phone app, nothing is scaled',
+        (tester) async {
+      addTearDown(() => Wide.onWeb = false);
+
+      Wide.onWeb = true;
+      var (told, laidOut, shown) = await pageIn(tester, const Size(360, 600));
+      expect(told, const Size(360, 600));
+      expect(laidOut, const Size(360, 600));
+      expect(shown, const Rect.fromLTWH(0, 0, 360, 600));
+      expect(find.byType(FittedBox), findsNothing);
+
+      // The phone app on a very small screen keeps its own layout.
+      Wide.onWeb = false;
+      (told, laidOut, shown) = await pageIn(tester, const Size(240, 600));
+      expect(told, const Size(240, 600));
+      expect(laidOut, const Size(240, 600));
+      expect(find.byType(FittedBox), findsNothing);
+    });
+  });
+
   group('notifications inbox', () {
     testWidgets('the bell opens the inbox, and a row opens its outing',
         (tester) async {

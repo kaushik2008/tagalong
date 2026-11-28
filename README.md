@@ -149,7 +149,8 @@ room (`Wide` in `lib/widgets/wide.dart`):
 
 | Window | What you get |
 | --- | --- |
-| under 640 px | the phone layout, filling the window |
+| under 360 px | the phone layout as it is at 360 px, drawn smaller to fit, so nothing is cut short however narrow the window gets |
+| 360 to 640 px | the phone layout, filling the window |
 | 640 px and up | a strip of icons replaces the bottom tabs (notifications stay a bell on the feed, as on a phone); lists become grids |
 | about 840 px | pages split into two columns |
 | about 940 px | the feed shows the map beside the list (a card under the mouse lights up its pin; clicking a pin lights up its card) |
@@ -158,6 +159,13 @@ room (`Wide` in `lib/widgets/wide.dart`):
 In a short window the menu, the pages and the pop-ups scroll rather than
 being cut off. The phone app is unchanged: it keeps the phone layout on any
 screen, since these layouts only switch on in a browser.
+
+To see the narrow sizes on a computer, use the browser's device toolbar
+(in Chrome: F12, then Ctrl+Shift+M, and drag the page's edge). Dragging the
+window itself stops at about 500 px, because Chrome will not make its own
+window any narrower; that limit is the browser's, not the site's.
+`test/narrow_test.dart` opens every page at widths from 160 to 639 px and
+fails if anything does not fit.
 
 **Friends:** the page has two parts, side by side on a laptop and one under
 the other on a phone. First: requests waiting for you (with what you have in

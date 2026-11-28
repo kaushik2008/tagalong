@@ -160,7 +160,7 @@ The spacing is balanced to airy:
 - 16px padding inside cards
 - 32px between major sections, 14–16px between stacked cards
 
-Design phone-first at 390 wide. The website fills whatever window it is in, in steps: the phone layout under 640px; from 640px a strip of icons in place of the bottom tab bar, with cards in a grid; two columns per page from about 840px; the map beside the feed from about 940px; the full side menu from 1180px. Short windows scroll. The phone app never does this: on a tablet it stays a centered column up to 600px wide.
+Design phone-first at 390 wide. The website fills whatever window it is in, in steps: under 360px the phone layout exactly as it is at 360px, scaled down to fit (so type and spacing shrink together and nothing is truncated); the phone layout from 360px to 640px; from 640px a strip of icons in place of the bottom tab bar, with cards in a grid; two columns per page from about 840px; the map beside the feed from about 940px; the full side menu from 1180px. Short windows scroll. The phone app never does this: on a tablet it stays a centered column up to 600px wide.
 
 Typical screen order:
 1. Top bar with a bottom border, on the cream background

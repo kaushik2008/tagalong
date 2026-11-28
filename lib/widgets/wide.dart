@@ -5,7 +5,9 @@ import 'package:flutter/widgets.dart';
 /// window too wide for the phone layout; there the screens spread out in
 /// steps, each taken only when there is room for it:
 ///
-///   under 640 px    the phone layout, filling the window
+///   under 360 px    the phone layout as it is at 360, drawn smaller to fit
+///                   (see [ShrinkToFit])
+///   under 640       the phone layout, filling the window
 ///   640 and up      [of]: a narrow strip of icons replaces the bottom tabs,
 ///                   and lists become grids as wide as they fit
 ///   836 and up      [columns]: pages split into two columns
@@ -21,6 +23,11 @@ abstract final class Wide {
 
   /// The window width where the phone layout gives way.
   static const minWidth = 640.0;
+
+  /// The narrowest the phone layout is laid out. With less room than this
+  /// its titles and labels start to be cut short, so a narrower window gets
+  /// the page at this width, scaled down (see [ShrinkToFit]).
+  static const narrowest = 360.0;
 
   /// The window width where the side menu shows its labels.
   static const fullNavWidth = 1180.0;
@@ -53,6 +60,55 @@ abstract final class Wide {
   /// The margin at the left and right of a page.
   static double gutter(BuildContext context) =>
       room(context) >= 900 ? 40 : 24;
+}
+
+/// Keeps the website whole in a window narrower than a phone.
+///
+/// Squeezed into less than [Wide.narrowest], the phone layout runs out of
+/// room: the page title, the tabs and the lines on a card are cut short. So
+/// in a narrower window the page is laid out as if the window were that
+/// wide, and then drawn smaller, to scale, so that it fits. Everything stays
+/// in proportion and nothing is cut off, however narrow the window gets.
+///
+/// Wider windows are left alone, and so is the phone app.
+class ShrinkToFit extends StatelessWidget {
+  const ShrinkToFit({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final window = media.size;
+    if (!Wide.onWeb || window.width <= 0 || window.width >= Wide.narrowest) {
+      return child;
+    }
+    final scale = window.width / Wide.narrowest;
+    // What the page measures before it is drawn smaller: as wide as the
+    // narrowest phone layout, and taller by the same ratio, so that once
+    // scaled it fills the window exactly.
+    final page = Size(Wide.narrowest, window.height / scale);
+    return SizedBox.fromSize(
+      size: window,
+      child: FittedBox(
+        fit: BoxFit.fill,
+        child: SizedBox.fromSize(
+          size: page,
+          // The page asks how big the window is (for its layout, and to
+          // keep clear of the keyboard). Answer in its own measurements.
+          child: MediaQuery(
+            data: media.copyWith(
+              size: page,
+              padding: media.padding / scale,
+              viewPadding: media.viewPadding / scale,
+              viewInsets: media.viewInsets / scale,
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Marks a child of an AppPage that moves to the side column when the page

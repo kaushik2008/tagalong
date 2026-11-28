@@ -92,7 +92,8 @@ class _TagAlongAppState extends State<TagAlongApp> {
           theme: buildTheme(wide: wide),
           routerConfig: _router,
           // The app on a big screen (a tablet) sits in a centered column
-          // up to 600 px wide. The website always fills its window.
+          // up to 600 px wide. The website always fills its window, and in
+          // one narrower than a phone it is drawn smaller to fit.
           builder: (context, child) => ColoredBox(
             color: AppColors.background,
             child: Center(
@@ -101,7 +102,7 @@ class _TagAlongAppState extends State<TagAlongApp> {
                   maxWidth:
                       Wide.onWeb ? double.infinity : AppConfig.maxContentWidth,
                 ),
-                child: child,
+                child: ShrinkToFit(child: child ?? const SizedBox.shrink()),
               ),
             ),
           ),
